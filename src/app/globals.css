@@ -7,8 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-roboto-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -49,38 +49,53 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --background: oklch(0.972 0.009 247.9);
+  --foreground: oklch(0.18 0.03 255);
+  --card: oklch(0.995 0.003 247.9);
+  --card-foreground: oklch(0.18 0.03 255);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.18 0.03 255);
+  --primary: oklch(0.42 0.16 255);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.95 0.014 247.9);
+  --secondary-foreground: oklch(0.22 0.04 255);
+  --muted: oklch(0.945 0.011 247.9);
+  --muted-foreground: oklch(0.5 0.035 255);
+  --accent: oklch(0.94 0.03 240);
+  --accent-foreground: oklch(0.25 0.08 255);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.89 0.018 247.9);
+  --input: oklch(0.89 0.018 247.9);
+  --ring: oklch(0.62 0.12 248);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar: oklch(0.18 0.04 255);
+  --sidebar-foreground: oklch(0.96 0.005 247.9);
+  --sidebar-primary: oklch(0.62 0.17 245);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: oklch(0.25 0.05 255);
+  --sidebar-accent-foreground: oklch(0.98 0.004 247.9);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.62 0.17 245);
+  --app-accent: oklch(0.62 0.17 245);
+  --app-accent-strong: oklch(0.48 0.17 245);
+  --app-accent-soft: oklch(0.94 0.04 245);
+  --app-accent-foreground: #ffffff;
+  --app-shell: linear-gradient(180deg, #eef6ff 0%, #f7fafc 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.025 245 / 88%);
+  --app-card: oklch(0.995 0.003 247.9);
+  --app-card-muted: #f8fafc;
+  --app-text: #0f172a;
+  --app-muted-text: #64748b;
+  --app-border: oklch(0.89 0.018 247.9);
+  --app-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+  --app-sidebar: #172033;
+  --app-sidebar-soft: #243047;
+  --app-sidebar-foreground: #ffffff;
 }
 
 .dark {
@@ -123,8 +138,114 @@
   }
   body {
     @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
   }
   html {
     @apply font-sans;
   }
+}
+
+.app-theme-blue {
+  --app-accent: oklch(0.62 0.17 245);
+  --app-accent-strong: oklch(0.48 0.17 245);
+  --app-accent-soft: oklch(0.94 0.04 245);
+  --app-shell: linear-gradient(180deg, #eef6ff 0%, #f7fafc 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.025 245 / 88%);
+}
+
+.app-theme-violet {
+  --app-accent: oklch(0.58 0.2 295);
+  --app-accent-strong: oklch(0.44 0.19 295);
+  --app-accent-soft: oklch(0.94 0.04 295);
+  --app-shell: linear-gradient(180deg, #f5f0ff 0%, #faf7ff 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.025 295 / 88%);
+}
+
+.app-theme-emerald {
+  --app-accent: oklch(0.62 0.15 165);
+  --app-accent-strong: oklch(0.45 0.14 165);
+  --app-accent-soft: oklch(0.94 0.04 165);
+  --app-shell: linear-gradient(180deg, #ecfdf5 0%, #f7fbf9 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.025 165 / 88%);
+}
+
+.app-theme-rose {
+  --app-accent: oklch(0.62 0.18 15);
+  --app-accent-strong: oklch(0.48 0.17 15);
+  --app-accent-soft: oklch(0.95 0.04 15);
+  --app-shell: linear-gradient(180deg, #fff1f2 0%, #fff8f8 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.025 15 / 88%);
+}
+
+.app-theme-slate {
+  --app-accent: oklch(0.48 0.04 255);
+  --app-accent-strong: oklch(0.36 0.04 255);
+  --app-accent-soft: oklch(0.93 0.01 255);
+  --app-shell: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 24%, #f8fafc 100%);
+  --app-topbar: oklch(0.97 0.01 255 / 88%);
+}
+
+.app-theme-blue,
+.app-theme-violet,
+.app-theme-emerald,
+.app-theme-rose,
+.app-theme-slate {
+  color-scheme: light;
+}
+
+.app-light {
+  color-scheme: light;
+}
+
+.app-dark {
+  color-scheme: dark;
+}
+
+.app-dark .bg-white,
+.app-dark .bg-slate-50,
+.app-dark .bg-slate-50\/50,
+.app-dark .bg-slate-100 {
+  background-color: var(--app-card-muted);
+}
+
+.app-dark .text-slate-950,
+.app-dark .text-slate-900,
+.app-dark .text-slate-800,
+.app-dark .text-slate-700 {
+  color: var(--app-text);
+}
+
+.app-dark .text-slate-600,
+.app-dark .text-slate-500,
+.app-dark .text-slate-400 {
+  color: var(--app-muted-text);
+}
+
+.app-dark .border-slate-100,
+.app-dark .border-slate-200,
+.app-dark .ring-slate-200 {
+  border-color: var(--app-border);
+}
+
+.app-light .border-slate-100,
+.app-light .border-slate-200,
+.app-light .border-slate-200\/80,
+.app-light .border-slate-200\/90,
+.app-light .border-slate-300,
+.app-light .ring-slate-200,
+.app-dark .border-slate-100,
+.app-dark .border-slate-200,
+.app-dark .border-slate-200\/80,
+.app-dark .border-slate-200\/90,
+.app-dark .border-slate-300,
+.app-dark .ring-slate-200 {
+  border-color: var(--app-border);
+}
+
+.app-light :is(input, textarea, select, button):focus,
+.app-light :is(input, textarea, select, button):focus-visible,
+.app-dark :is(input, textarea, select, button):focus,
+.app-dark :is(input, textarea, select, button):focus-visible {
+  border-color: var(--app-accent);
+  outline-color: var(--app-accent);
 }
