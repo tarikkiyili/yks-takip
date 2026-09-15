@@ -1,8 +1,9 @@
 import type { ExamTrack, ExamType, Prisma } from "@prisma/client";
 
-const sayisalAyt = ["Matematik", "Fizik", "Kimya", "Biyoloji"];
+const sayisalAyt = ["Matematik", "Geometri", "Fizik", "Kimya", "Biyoloji"];
 const esitAgirlikAyt = [
   "Matematik",
+  "Geometri",
   "Türk Dili ve Edebiyatı",
   "Tarih-1",
   "Coğrafya-1",
@@ -13,7 +14,6 @@ const sozelAyt = [
   "Coğrafya-1",
   "Tarih-2",
   "Coğrafya-2",
-  "Felsefe Grubu",
 ];
 
 export function aytSubjectsForTrack(track: ExamTrack) {

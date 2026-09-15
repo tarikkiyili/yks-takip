@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 import { CalendarDays } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
@@ -11,7 +12,6 @@ import {
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { getOrCreateCurrentUser } from "@/lib/get-current-user";
-import { buildThemeStyle } from "@/lib/theme";
 
 export default async function ProtectedLayout({
   children,
@@ -21,6 +21,10 @@ export default async function ProtectedLayout({
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
   const user = await getOrCreateCurrentUser();
+
+  const cookieStore = await cookies();
+  const sidebarState = cookieStore.get("sidebar_state")?.value;
+  const sidebarDefaultOpen = sidebarState !== "false";
 
   const rawDate = new Intl.DateTimeFormat("tr-TR", {
     weekday: "long",
@@ -33,12 +37,11 @@ export default async function ProtectedLayout({
 
   return (
     <SidebarProvider
-      className={user?.themeMode === "DARK" ? "app-dark" : "app-light"}
+      defaultOpen={sidebarDefaultOpen}
       style={
         {
           "--sidebar-width": "17rem",
           "--sidebar-width-icon": "4.25rem",
-          ...buildThemeStyle(user?.themeColorHex, user?.themeMode),
         } as CSSProperties
       }
     >

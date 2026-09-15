@@ -65,6 +65,7 @@ model User {
   studyPlans      StudyPlan[]
   practiceExams   PracticeExam[]
   studyLogs       StudyLog[]
+  calendarEntries CalendarEntry[]
 }
 
 model Subject {
@@ -95,6 +96,7 @@ model Topic {
   subject        Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   progress       UserTopicProgress[]
   studyPlanItems StudyPlanItem[]
+  calendarEntries CalendarEntry[]
 
   @@unique([subjectId, name])
   @@index([subjectId])
@@ -219,6 +221,34 @@ model ExamSectionResult {
 
   @@unique([examId, sectionKey])
   @@index([examId])
+}
+
+enum CalendarGranularity {
+  DAY
+  WEEK
+  MONTH
+}
+
+model CalendarEntry {
+  id          String              @id @default(cuid())
+  userId      String
+  topicId     String
+  subjectName String
+  topicName   String
+  examType    ExamType
+  date        DateTime
+  granularity CalendarGranularity @default(DAY)
+  weekOfMonth Int?
+  completed   Boolean             @default(false)
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([topicId])
 }
 
 model StudyLog {

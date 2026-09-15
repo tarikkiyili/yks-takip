@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
 import {
   BarChart3,
+  Calendar,
   CalendarDays,
   FileText,
   GraduationCap,
@@ -58,6 +59,7 @@ const navigationGroups: NavigationGroup[] = [
     items: [
       { title: "Dersler", url: "/dersler", icon: ListChecks },
       { title: "Program", url: "/program", icon: CalendarDays },
+      { title: "Takvim", url: "/takvim", icon: Calendar },
       { title: "Denemeler", url: "/denemeler", icon: FileText },
       { title: "Çalışma Günlüğü", url: "/calisma-gunlugu", icon: NotebookPen },
       {
@@ -140,8 +142,7 @@ export function AppSidebar() {
                   const isActive = isNavigationItemActive(pathname, item.url);
                   const buttonClassName = cn(
                     "relative h-10 gap-3 rounded-lg px-2.5 text-[13px] font-medium text-slate-300 transition-colors hover:bg-white/8 hover:text-white group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
-                    isActive &&
-                      "bg-white/10 text-white ring-1 ring-white/12 hover:bg-white/14 hover:text-white",
+                    isActive && "text-white hover:text-white",
                     item.disabled &&
                       "cursor-not-allowed text-slate-500 hover:bg-transparent hover:text-slate-500",
                   );
@@ -203,7 +204,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="bg-[color:var(--app-sidebar)] p-3">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
-          <div className="shrink-0 rounded-full ring-2 ring-slate-800">
+          <div className="shrink-0 rounded-full ring-2 ring-slate-800 group-data-[collapsible=icon]:ring-0">
             <UserButton
               appearance={{
                 elements: {
