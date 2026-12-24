@@ -16,6 +16,7 @@ concurrency:
 env:
   NEXT_PUBLIC_BASE_PATH: /yks-takip
   NEXT_TELEMETRY_DISABLED: 1
+  TZ: Europe/Istanbul
 
 jobs:
   derle:
