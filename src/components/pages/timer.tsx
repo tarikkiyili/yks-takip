@@ -177,7 +177,7 @@ function SessionForm({ minutes: initial, fromTimer, onClose }: { minutes?: numbe
         <Field label="Saat">{(props) => <NumberInput {...props} className="t-title h-14 bg-card text-center" value={hours} onChange={setHours} max={23} placeholder="0" />}</Field>
         <Field label="Dakika">{(props) => <NumberInput {...props} className="t-title h-14 bg-card text-center" value={minutes} onChange={setMinutes} max={59} placeholder="0" />}</Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Ders">{(props) => <SubjectSelect {...props} className="bg-card" track={profile.track} empty="Genel" value={subjectId} onChange={setSubjectId} />}</Field>
         <Field label="Gün">{(props) => <Input {...props} type="date" className="bg-card" max={today} value={day} onChange={(event) => setDay(event.target.value)} />}</Field>
       </div>

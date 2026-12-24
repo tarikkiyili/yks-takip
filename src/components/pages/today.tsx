@@ -84,7 +84,7 @@ function Overview() {
   ];
 
   return (
-    <Card className="grid items-center gap-x-10 gap-y-6 p-5 sm:p-6 md:grid-cols-[auto_1fr]">
+    <Card className="grid grid-cols-1 items-center gap-x-10 gap-y-6 p-5 sm:p-6 md:grid-cols-[auto_1fr]">
       <div className="flex min-w-0 items-center gap-4 sm:gap-6">
         <Rings
           rings={rings} size={148} stroke={15} className="min-w-24 shrink-[8]"

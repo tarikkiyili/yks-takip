@@ -33,7 +33,7 @@ export function GoalsPage() {
   return (
     <Page title="Hedefler" subtitle={left > 0 ? `Hedefine ulaşmak için ${left} günün var` : undefined}>
       <div className="flex flex-col gap-8">
-        <Card className="grid gap-6 p-5 sm:p-6 md:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-6 p-5 sm:p-6 md:grid-cols-2">
           <div className="flex flex-col gap-4">
             <Field label="Hedef üniversite">{(props) => <Input {...props} maxLength={120} placeholder="Örn. Boğaziçi Üniversitesi" value={goals.university} onChange={(event) => setGoals({ university: event.target.value })} />}</Field>
             <Field label="Hedef bölüm">{(props) => <Input {...props} maxLength={120} placeholder="Örn. Bilgisayar mühendisliği" value={goals.department} onChange={(event) => setGoals({ department: event.target.value })} />}</Field>
@@ -58,7 +58,7 @@ export function GoalsPage() {
         </Card>
 
         <Section title="Bu hafta" detail="Günlük hedeflerinin yedi katı üzerinden">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Card className="p-4">
               <div className="flex items-center justify-between gap-3"><p className="t-headline">Çalışma</p><p className="t-foot num text-ink-2">{formatMinutes(minutes)} / {formatMinutes(goals.dailyMinutes * 7)}</p></div>
               <Bar className="my-3 h-2" value={percent(minutes, goals.dailyMinutes * 7)} label="Haftalık çalışma hedefi" />
@@ -73,7 +73,7 @@ export function GoalsPage() {
         </Section>
 
         <Section title="Net hedeflerin" detail="Karşılaştırma, her testteki son üç sonucunun ortalamasıyla yapılır.">
-          <div className="grid items-start gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
             {examsForTrack(profile.track).map((exam) => {
               const list = sectionsFor(exam, profile.track);
               const sum = (nets: Record<string, number>) => formatNet(Math.round(list.reduce((all, def) => all + (nets[def.key] ?? 0), 0) * 100) / 100);

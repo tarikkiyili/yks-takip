@@ -52,7 +52,7 @@ export function SubjectsPage() {
           </Card>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-[1fr_20rem]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_20rem]">
           <SearchInput value={query} onChange={setQuery} placeholder="Bütün konularda ara" />
           <Segmented
             label="Sıralama" value={sort} onChange={setSort} className="self-center"
@@ -78,7 +78,7 @@ export function SubjectsPage() {
             const part = sumProgress(list);
             return (
               <Section key={exam} title={exam} detail={`${part.done}/${part.total} konu, %${part.percent}`}>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {list.map((row) => <SubjectCard key={row.subject.id} row={row} />)}
                 </div>
               </Section>

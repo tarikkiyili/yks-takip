@@ -95,7 +95,7 @@ export function MistakesPage() {
             )}
           </div>
           {list.length ? (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((item) => <MistakeCard key={item.id} item={item} onOpen={() => setViewing(item.id)} />)}
             </ul>
           ) : (
@@ -246,7 +246,7 @@ function MistakeForm({ initial, onClose }: { initial: Mistake | null; onClose: (
           <span className="t-sub font-medium">{busy ? "Fotoğraf hazırlanıyor" : "Fotoğraf çek veya seç"}</span>
         </button>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Ders">{(props) => <SubjectSelect {...props} className="bg-card" track={track} value={subjectId} onChange={(id) => { setSubjectId(id); setTopicId(""); }} />}</Field>
         <Field label="Konu">{(props) => <TopicSelect {...props} className="bg-card" subjectId={subjectId} value={topicId} onChange={setTopicId} />}</Field>
       </div>

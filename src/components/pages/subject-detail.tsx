@@ -47,7 +47,7 @@ export function SubjectDetailPage({ subjectId }: { subjectId: string }) {
           </div>
         </Card>
 
-        <div className="grid gap-3 sm:grid-cols-[1fr_20rem]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_20rem]">
           <SearchInput value={query} onChange={setQuery} placeholder="Konu ara" />
           <Segmented
             label="Konu durumu" value={filter} onChange={setFilter} className="self-center"

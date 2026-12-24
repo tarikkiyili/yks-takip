@@ -262,7 +262,7 @@ function ExamForm({
       {!initial && examsForTrack(track).length > 1 && (
         <Segmented label="Sınav türü" value={exam} onChange={(value) => { setExam(value); setError(""); }} options={examsForTrack(track).map((value) => ({ value, label: value }))} />
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Deneme adı">{(props) => <Input {...props} className="bg-card" maxLength={100} placeholder="Örn. Türkiye geneli 4" value={name} onChange={(event) => setName(event.target.value)} />}</Field>
         <Field label="Tarih">{(props) => <Input {...props} type="date" className="bg-card" max={today} value={day} onChange={(event) => setDay(event.target.value)} />}</Field>
       </div>
@@ -296,7 +296,7 @@ function ExamForm({
 
       <WeakPicker defs={defs} value={weak} onChange={setWeak} />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <p className="t-foot mb-1.5 px-0.5 font-medium text-ink-2">Zorluk</p>
           <Segmented label="Zorluk" value={difficulty} onChange={setDifficulty} options={DIFFICULTY} />
