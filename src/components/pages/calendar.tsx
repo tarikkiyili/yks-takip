@@ -71,7 +71,7 @@ export function CalendarPage() {
       title="Takvim" subtitle="Program, deneme ve kendi planların bir arada"
       action={<Button onClick={() => setAdding("DAY")}><Plus className="size-4.5" aria-hidden />Plan ekle</Button>}
     >
-      <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.35fr_1fr]">
         <Card className="p-3 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2 pl-2">
             <h2 className="t-title first-letter:uppercase" aria-live="polite">{title}</h2>

@@ -38,7 +38,7 @@ export function TimerPage() {
       title="Sayaç" subtitle={`Bugün ${formatMinutes(todayMinutes)} çalıştın`}
       action={<Button variant="tinted" onClick={() => setManual(true)}><Plus className="size-4.5" aria-hidden />Elle ekle</Button>}
     >
-      <div className="grid items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
         <div className="flex min-w-0 flex-col gap-6">
           <TimerCard onFinish={setFinishing} />
           <StatGrid className="grid-cols-3">

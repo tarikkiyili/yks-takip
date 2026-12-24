@@ -43,7 +43,7 @@ export function RankingPage() {
 
   return (
     <Page title="Sıralama" subtitle="Netlerinden puanını ve yaklaşık sıranı hesapla">
-      <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.1fr_1fr]">
         <div className="contents lg:flex lg:flex-col lg:gap-8">
           <div className="flex flex-col gap-3 max-lg:order-1">
             <Segmented<Track>

@@ -84,7 +84,7 @@ export function AnalysisPage() {
 
           <NetTrend />
 
-          <div className="grid items-start gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
             <Priorities />
             <WeakTopics />
           </div>

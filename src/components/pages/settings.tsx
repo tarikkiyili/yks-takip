@@ -25,7 +25,7 @@ export function SettingsPage() {
   const custom = !ACCENTS.some((item) => item.value === settings.accent);
   return (
     <Page title="Ayarlar">
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
         <div className="flex flex-col gap-8">
           <Section title="Görünüm">
             <Card className="rows">

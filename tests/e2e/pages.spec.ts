@@ -57,6 +57,10 @@ test("büyük yazı ve 320 piksel genişlikte taşma olmaz", async ({ page }, in
     await expect(page.locator(".page-in")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 0) wide.push(`${path}: ${overflow}px`);
+    // Yazı tipi cihazdan cihaza değişir; daha geniş bir yazıyı taklit et.
+    await page.addStyleTag({ content: "* { letter-spacing: 0.04em !important }" });
+    const loose = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (loose > 0) wide.push(`${path} (geniş yazı): ${loose}px`);
   }
   expect(wide).toEqual([]);
 });

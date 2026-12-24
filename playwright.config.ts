@@ -11,7 +11,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 10,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${port}${base}/`, channel, locale: "tr-TR", timezoneId: "Europe/Istanbul", serviceWorkers: "block", trace: "retain-on-failure" },
   projects: [
     { name: "telefon", use: { ...devices["Pixel 7"], channel } },

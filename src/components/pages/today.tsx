@@ -48,14 +48,14 @@ export function TodayPage() {
     >
       <div className="flex flex-col gap-8">
         <Overview />
-        <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.35fr_1fr]">
           <div className="contents lg:flex lg:flex-col lg:gap-8">
             <TodayPlan />
-            <div className="max-lg:order-1"><Section title="Yapılacaklar"><Todos /></Section></div>
+            <div className="min-w-0 max-lg:order-1"><Section title="Yapılacaklar"><Todos /></Section></div>
           </div>
           <Suggestions />
         </div>
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <ExamStatus />
           <TopicStatus />
         </div>
@@ -85,12 +85,12 @@ function Overview() {
 
   return (
     <Card className="grid items-center gap-x-10 gap-y-6 p-5 sm:p-6 md:grid-cols-[auto_1fr]">
-      <div className="flex items-center gap-6">
+      <div className="flex min-w-0 items-center gap-4 sm:gap-6">
         <Rings
-          rings={rings} size={148} stroke={15}
+          rings={rings} size={148} stroke={15} className="min-w-24 shrink-[8]"
           label={rings.map((ring) => `${ring.label}: ${ring.text}, hedef ${ring.of}`).join("; ")}
         />
-        <dl className="flex flex-col gap-3">
+        <dl className="flex min-w-0 flex-col gap-3">
           {rings.map((ring) => (
             <div key={ring.label}>
               <dt className="t-foot flex items-center gap-1.5 text-ink-2">
@@ -101,7 +101,7 @@ function Overview() {
           ))}
         </dl>
       </div>
-      <div className="flex flex-col gap-5 md:border-l-[0.5px] md:pl-10">
+      <div className="flex min-w-0 flex-col gap-5 md:border-l-[0.5px] md:pl-10">
         <div>
           {left > 0 ? (
             <>
@@ -120,12 +120,12 @@ function Overview() {
             <Flame className={cn("size-5", streak.current ? "text-(--ring-question)" : "text-ink-3")} fill={streak.current ? "currentColor" : "none"} aria-hidden />
             {streak.current ? `${streak.current} gündür aralıksız` : "Bugün yeni bir seri başlat"}
           </p>
-          <ul className="flex gap-1.5" aria-label="Bu hafta çalışılan günler">
+          <ul className="flex min-w-0 max-w-full gap-1.5" aria-label="Bu hafta çalışılan günler">
             {week.map((day) => (
               <li
                 key={day} aria-label={`${formatDay(day, { weekday: "long" })}: ${days.has(day) ? "çalışıldı" : "kayıt yok"}`}
                 className={cn(
-                  "t-cap grid size-7 place-items-center rounded-full font-semibold",
+                  "t-cap grid aspect-square w-7 min-w-0 shrink place-items-center rounded-full font-semibold",
                   days.has(day) ? "bg-accent text-on-accent" : "bg-fill text-ink-2",
                   day === today && !days.has(day) && "shadow-[inset_0_0_0_2px_var(--accent)]",
                 )}

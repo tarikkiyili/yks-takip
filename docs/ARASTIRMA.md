@@ -96,3 +96,5 @@ YKS Cepte, Hedefly, StudyBuddy, YKS Dostum ve "YKS Konu, Deneme, Soru Takibi" ma
 - **Servis çalışanı yeni sürümü zorla devreye almaz.** Açık sayfanın dosyaları altından çekilmesin diye yeni sürüm sekmeler kapanınca başlar.
 - Eski Neon verisi `scripts/neon-yedek-al.ts` ile yedek dosyasına çevrilebilir; betik veritabanını yalnızca okur.
 - `vercel.json`, Vercel'in otomatik yayınını kapatır: eski, girişli sürüm orada olduğu gibi kalır, yeni sürüm yalnızca GitHub Pages'e çıkar.
+- **Taşma testi tek yazı tipine güvenmemeli.** Linux'un yazı tipi Windows'unkinden geniş olduğu için Bugün sayfası 320 pikselde yalnızca CI'da 3 px taşıyordu. Sütunlar artık `grid-cols-1` ile sınırlı, test de harf aralığını açarak geniş yazıyı taklit ediyor.
+- `package-lock.json` CI'daki npm sürümüyle uyumlu olmalı; eski npm eksik isteğe bağlı paketleri fark etmiyor.

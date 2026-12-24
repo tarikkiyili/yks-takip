@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 export interface RingValue {
   value: number;
@@ -9,17 +10,18 @@ export interface RingValue {
 
 /** İç içe geçmiş ilerleme halkaları. */
 export function Rings({
-  rings, size = 132, stroke = 13, children, label,
+  rings, size = 132, stroke = 13, children, label, className,
 }: {
   rings: RingValue[];
   size?: number;
   stroke?: number;
   children?: ReactNode;
   label: string;
+  className?: string;
 }) {
   const gap = 3;
   return (
-    <div className="relative aspect-square max-w-full shrink-0" style={{ width: size }} role="img" aria-label={label}>
+    <div className={cn("relative aspect-square max-w-full shrink-0", className)} style={{ width: size }} role="img" aria-label={label}>
       <svg viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" aria-hidden>
         {rings.map((ring, index) => {
           const radius = size / 2 - stroke / 2 - index * (stroke + gap);
