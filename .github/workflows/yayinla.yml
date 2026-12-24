@@ -1,0 +1,83 @@
+name: Test et ve yayınla
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_PUBLIC_BASE_PATH: /yks-takip
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: out
+          include-hidden-files: true
+          retention-days: 1
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+  uctan-uca:
+    needs: derle
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cihaz: [telefon, tablet, masaustu]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: out
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=${{ matrix.cihaz }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapor-${{ matrix.cihaz }}
+          path: playwright-report
+          retention-days: 7
+
+  yayinla:
+    if: github.event_name != 'pull_request'
+    needs: uctan-uca
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

@@ -1,47 +1,49 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, Roboto_Mono } from "next/font/google";
+import { Navigation } from "@/components/shell/navigation-root";
+import { BASE_PATH } from "@/lib/base-path";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
-import { ClerkProvider } from "@clerk/nextjs";
-import { getOrCreateCurrentUser } from "@/lib/get-current-user";
-import { buildThemeStyle } from "@/lib/theme";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin", "latin-ext"],
-  display: "swap",
-});
-
-const robotoMono = Roboto_Mono({
-  variable: "--font-roboto-mono",
-  subsets: ["latin", "latin-ext"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
-  title: "YKS Takip",
-  description: "TYT ve AYT konu takibi ve çalışma programı",
+  metadataBase: new URL("https://tarikkiyili.github.io"),
+  title: { default: "YKS Takip", template: "%s | YKS Takip" },
+  description:
+    "TYT ve AYT için konu takibi, çalışma programı, deneme analizi, tekrar planı ve sıralama hesaplama. Üyelik yok, internetsiz de çalışır.",
+  manifest: `${BASE_PATH}/manifest.webmanifest`,
+  icons: { icon: `${BASE_PATH}/icon.svg`, apple: `${BASE_PATH}/apple-icon.png` },
+  appleWebApp: { capable: true, title: "YKS Takip", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+  openGraph: {
+    title: "YKS Takip",
+    description: "Konu takibi, program, deneme analizi ve sıralama hesaplama. Üyeliksiz, sunucusuz.",
+    locale: "tr_TR",
+    type: "website",
+  },
 };
 
-export default async function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const user = await getOrCreateCurrentUser();
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f2f2f7",
+};
 
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="tr"
-      className={`${inter.variable} ${robotoMono.variable} h-full antialiased`}
-    >
-      <body
-        className={`min-h-full flex flex-col ${
-          user?.themeMode === "DARK" ? "app-dark" : "app-light"
-        }`}
-        style={buildThemeStyle(user?.themeColorHex, user?.themeMode)}
-      >
-        <ClerkProvider>{children}</ClerkProvider>
+    <html lang="tr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body>
+        <a href="#icerik" className="t-sub fixed left-3 top-3 z-[70] -translate-y-20 rounded-full bg-accent px-4 py-2 font-semibold text-on-accent focus:translate-y-0">
+          İçeriğe geç
+        </a>
+        <Navigation>
+          <main id="icerik" className="mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar)+2.5rem)] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6 sm:pt-8 lg:px-10 lg:pt-10">
+            {children}
+          </main>
+        </Navigation>
       </body>
     </html>
   );

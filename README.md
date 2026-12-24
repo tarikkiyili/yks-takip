@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
 
-## Getting Started
+<img src="public/icon.svg" width="84" alt="">
 
-First, run the development server:
+# YKS Takip
+
+**TYT ve AYT'ye hazırlanırken her gün açacağın çalışma defteri.**<br>
+Konu, program, tekrar, deneme, yanlış ve sıralama tek yerde. Üyelik yok, reklam yok, sunucu yok.
+
+### [Uygulamayı aç →](https://tarikkiyili.github.io/yks-takip/)
+
+[![Test ve yayın](https://github.com/tarikkiyili/yks-takip/actions/workflows/yayinla.yml/badge.svg)](https://github.com/tarikkiyili/yks-takip/actions/workflows/yayinla.yml)
+[![MIT](https://img.shields.io/badge/lisans-MIT-0b63d8)](LICENSE)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gorseller/bugun-masaustu-koyu.png">
+  <img src="docs/gorseller/bugun-masaustu.png" alt="Bugün sayfası: günlük hedef halkaları, sınava kalan gün, bugünün programı ve sıradaki adımlar">
+</picture>
+
+<p align="center">
+  <img src="docs/gorseller/siralama-telefon.png" width="19%" alt="Telefonda sıralama hesaplama">
+  <img src="docs/gorseller/calisma-gunlugu-telefon-koyu.png" width="19%" alt="Telefonda pomodoro sayacı, koyu tema">
+  <img src="docs/gorseller/denemeler-telefon.png" width="19%" alt="Telefonda deneme sonuçları ve net grafiği">
+  <img src="docs/gorseller/tekrar-telefon-koyu.png" width="19%" alt="Telefonda tekrar sırası, koyu tema">
+  <img src="docs/gorseller/takvim-telefon.png" width="19%" alt="Telefonda takvim">
+</p>
+
+## Neler var?
+
+| Sayfa | Ne işe yarar? |
+| --- | --- |
+| **Bugün** | Süre, soru ve program halkaları; sınava kalan gün; çalışma serisi; o an en çok işe yarayacak adım |
+| **Program** | Kalan konularını süresine ve zorluğuna göre günlere dağıtır. Odak ders, dinlenme günü, pazar denemesi seçilir; geciken oturumlar tek dokunuşla yayılır |
+| **Takvim** | Program, deneme, gün/hafta/ay planları ve YKS takvimi bir arada |
+| **Dersler** | 23 derste 325 konu; hâkimiyet yıldızı, kalan ve biten süzgeci, arama |
+| **Tekrar** | Biten konuları 1, 3, 7, 14, 30 ve 60 gün sonra yeniden sorar; unutulan başa döner |
+| **Sayaç** | Pomodoro ve kronometre. Sayfayı kapatsan da saymayı sürdürür, bitince günlüğe yazar |
+| **Sorular** | Ders ders doğru, yanlış, boş; günlük hedef ve başarı yüzdesi |
+| **Yanlışlar** | Yapamadığın sorunun fotoğrafını çek, nedenini seç, çözene kadar karşına gelsin |
+| **Denemeler** | Genel ve branş denemesi, ders ders giriş, net grafiği, eksik konular |
+| **Sıralama** | Netten puana, puandan sıraya. "Bir net daha yapsam kaç kişi geçerim?" ve "bu sıra için kaç puan gerekir?" sorularının cevabı |
+| **Hedefler** | Bölüm, sıra, ders ders net hedefi; şimdiki halinle arandaki fark |
+| **Analiz** | Çalışma ritmi, net gelişimi, öncelikli dersler, yanlışlarının nedeni |
+
+Sayısal, eşit ağırlık, sözel, dil ve yalnızca TYT için ayrı ayrı düzenlenir.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/gorseller/siralama-masaustu.png" alt="Sıralama hesaplama sayfası"></td>
+    <td width="50%"><img src="docs/gorseller/analiz-masaustu.png" alt="Analiz sayfası"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/gorseller/program-masaustu.png" alt="Program sayfası"></td>
+    <td align="center"><img src="docs/gorseller/dersler-tablet.png" width="58%" alt="Tablette dersler sayfası"></td>
+  </tr>
+</table>
+
+## Verin sende kalır
+
+- Kayıtların tarayıcının `localStorage` ve `IndexedDB` alanında durur. Uygulama hiçbir yere veri göndermez; testler dış istek atılmadığını da denetler.
+- İlk açılıştan sonra **internetsiz** çalışır. Telefonda "Ana ekrana ekle" ile uygulama gibi kurulur.
+- Hesap olmadığı için cihazlar kendiliğinden eşitlenmez. **Ayarlar → Yedekle** fotoğraflar dahil tek dosya verir; diğer cihazda **Yedekten yükle** ile açılır.
+- Tarayıcı verisini silersen kayıtların da silinir. Ara sıra yedek al.
+
+## Sıralama nasıl hesaplanıyor?
+
+1. Netler, 2026'ya ait yaklaşık katsayılarla sınav puanına çevrilir.
+2. Diploma notu girilmişse `not × 5 × 0,12` eklenir. Geçen yıl bir programa yerleşenlerde bu katkı yarıya iner.
+3. Puan, [ÖSYM'nin 2026-YKS puan dağılımındaki](https://cdn.osym.gov.tr/pdfdokuman/2026/YKS/SB/sayisal_ykdd21072026.pdf) iki satırın arasına yerleştirilir. Aday sayısı puanla üstel değiştiği için ara değer sıranın logaritması üzerinden alınır.
+
+> [!NOTE]
+> ÖSYM net katsayılarını yayımlamaz; katsayılar [üçüncü taraf bir tablodan](https://liderrehberin.com/puan-hesaplama) alınmıştır. Sonuç bir tahmindir, tercih yaparken tek dayanağın olmasın.
+
+Bütün kaynaklar, tablolar ve sınırlar: [docs/ARASTIRMA.md](docs/ARASTIRMA.md)
+
+## Tasarım
+
+Arayüz, Apple'ın WWDC tasarım konuşmalarındaki ilkelerle kuruldu:
+
+- **Anında tepki.** Basınca karşılık verir, bırakınca değil.
+- **Fizik gibi hareket.** Paneller parmağı bire bir izler, fırlatma hızını devralır ve hareketin ortasında yakalanabilir. Yay fonksiyonu [42 satır](src/lib/spring.ts), animasyon kütüphanesi yok.
+- **Onay yerine geri al.** Silinen her kayıt "Geri al" ile döner. Yalnızca dönüşü olmayan işlemler onay ister.
+- **Her göz için.** Seçtiğin vurgu rengi ne olursa olsun yazı karşıtlığı WCAG AA'nın altına inmez. Yazı boyutu, koyu tema, azaltılmış hareket ve azaltılmış saydamlık desteklenir.
+
+## Geliştirme
+
+Node.js 22 veya üstü yeterli. Ortam değişkeni, veritabanı veya anahtar gerekmez.
 
 ```bash
+git clone https://github.com/tarikkiyili/yks-takip.git
+cd yks-takip
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Komut | Ne yapar? |
+| --- | --- |
+| `npm run build` | Statik siteyi ve çevrimdışı çalışan dosyasını `out/` klasörüne üretir |
+| `npm start` | `out/` klasörünü yerelde sunar |
+| `npm test` | Kural ve bileşen testleri (Vitest) |
+| `npm run test:e2e` | Telefon, tablet ve bilgisayar boyutunda uçtan uca testler (Playwright, axe). Önce `npm run build` |
+| `npm run typecheck`, `npm run lint` | Tip ve kod denetimi |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/
+  app/                 rotalar; hepsi statik HTML'e derlenir
+  components/pages/    her sayfanın görünümü
+  components/shared/   sayfalar arası ortak parçalar
+  components/ui/       düğme, alan, panel, grafik, halka
+  lib/actions.ts       veriyi değiştiren bütün kurallar, saf fonksiyonlar
+  lib/schedule.ts      program dağıtma
+  lib/review.ts        aralıklı tekrar
+  lib/store/           cihazda saklama, doğrulama, yedek
+  lib/yks/             müfredat, puan ve sıralama tabloları
+tests/                 birim, bileşen ve uçtan uca testler
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16 (statik çıktı), React 19, TypeScript, Tailwind CSS 4, Base UI. Grafik ve durum yönetimi için ek kütüphane yok.
 
-## Learn More
+### Kendi kopyanı yayınla
 
-To learn more about Next.js, take a look at the following resources:
+Depoyu çatalla, **Settings → Pages → Source** alanında **GitHub Actions** seç. Depo adını değiştirdiysen `.github/workflows/yayinla.yml` içindeki `NEXT_PUBLIC_BASE_PATH` değerini de değiştir. `master` dalına her gönderimde testler çalışır, geçerse site yayınlanır.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Katkı
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Müfredatta eksik bir konu, yanlış bir sayı veya hata görürsen [konu aç](https://github.com/tarikkiyili/yks-takip/issues). Puan ve sıralama düzeltmelerinde lütfen kaynağı da ekle.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT lisansı](LICENSE) ile yayımlanır. ÖSYM ile bir bağı yoktur.

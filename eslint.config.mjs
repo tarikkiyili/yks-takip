@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // İlk sürümden kalan, derlemeye girmeyen kopyalar.
+    "ana-sayfa-scriptleri/**",
   ]),
 ]);
 
