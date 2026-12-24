@@ -21,7 +21,7 @@ export default function Route() {
     <Page title="Gizlilik" subtitle="Hangi bilgin nerede durur, nasıl silersin">
       <div className="flex max-w-2xl flex-col gap-8">
         <Part title="Hesapsız kullanırsan">
-          <p>Kayıtların yalnızca tarayıcında durur. Adın, notların, denemelerin ve fotoğrafların hiçbir sunucuya gönderilmez. Giriş düğmesi çalışabilsin diye Clerk'in dosyaları yüklenir; bu sırada Clerk her site gibi internet adresini görür.</p>
+          <p>Kayıtların yalnızca tarayıcında durur. Adın, notların, denemelerin ve fotoğrafların hiçbir sunucuya gönderilmez. Giriş düğmesi çalışabilsin diye Clerk&apos;in dosyaları yüklenir; bu sırada Clerk her site gibi internet adresini görür.</p>
         </Part>
         <Part title="Hesap açarsan">
           <p>Kayıtlarını bütün cihazlarında açabilmek ve kaybolmalarını önlemek için şunlar saklanır:</p>
