@@ -7,7 +7,7 @@ Son güncelleme: 24 Aralık 2026. Uygulamadaki her sayının nereden geldiği ve
 > 24 Aralık 2026 düzeltmesi: "sunucu olmasın" şartı, ayrı ve ücretli bir sunucu dağıtımı olmaması demekti. Next.js'in kendi sunucu kodu aynı projede kullanılır; giriş ve hesaba kaydetme geri geldi. Ek araştırma: [ARASTIRMA-2.md](ARASTIRMA-2.md)
 
 - **Sunucu yok.** Uygulama statik dosyalardan oluşur (`next build` → `out/`). Bütün veri kullanıcının tarayıcısında kalır.
-- **Yayın yeri GitHub Pages.** `vercel.app` adreslerine Türkiye'den erişim zaman zaman sorunlu olduğu için.
+- **İki yayın, tek proje.** Hesaplı sürüm sunucu kodu çalıştırdığı için Vercel'in ücretsiz planında; hesapsız sürüm GitHub Pages'te. `vercel.app` adresleri Türkiye'de zaman zaman engellendiği için kalıcı çözüm kendi alan adı.
 - **Açık kaynak.** Kişisel veri, yedek dosyası, `.env*` ve fotoğraflar depoya girmez.
 - Telefon, tablet ve bilgisayarda aynı kalitede çalışır; tasarım Apple'ın arayüz ilkelerini izler.
 - Yalnızca bir YKS öğrencisinin her gün kullanacağı sayfalar eklenir.
@@ -65,7 +65,7 @@ OBP: diploma notu × 5 × 0,12 (en çok 60). Önceki yıl bir programa yerleşen
 
 ## 4. 2027 takvimi
 
-TYT 19 Haziran 2027 Cumartesi · AYT ve YDT 20 Haziran 2027 Pazar · Başvuru 4 Şubat – 2 Mart · Geç başvuru 16–18 Mart · Sonuç 21 Temmuz. Birbirini doğrulayan haberlerden ([Milli Gazete](https://www.milligazete.com.tr/2027-yks-basvuru-ve-sinav-tarihi-tyt-ayt-ve-ydt-hangi-tarihte), [Timeturk](https://www.timeturk.com/yks-2027)); ÖSYM sayfasının kendisi okunamadı. Sınav tarihi ayarlardan değiştirilebilir.
+TYT 19 Haziran 2027 Cumartesi · AYT ve YDT 20 Haziran 2027 Pazar · Başvuru 4 Şubat – 2 Mart · Geç başvuru 16–18 Mart · Sonuç 21 Temmuz. Sınav günleri [ÖSYM'nin resmî 2027 takviminden](https://dokuman.osym.gov.tr/web/2026/10/osym-2027-yili-sinav-takvimi-7d09wi-28090734.pdf); öteki tarihler birbirini doğrulayan haberlerden ([Milli Gazete](https://www.milligazete.com.tr/2027-yks-basvuru-ve-sinav-tarihi-tyt-ayt-ve-ydt-hangi-tarihte), [Timeturk](https://www.timeturk.com/yks-2027)); ÖSYM sayfasının kendisi okunamadı. Sınav tarihi ayarlardan değiştirilebilir.
 
 ## 5. Benzer uygulamalar
 
@@ -100,6 +100,6 @@ YKS Cepte, Hedefly, StudyBuddy, YKS Dostum ve "YKS Konu, Deneme, Soru Takibi" ma
 - **Yedek iki adımda yüklenir.** Dosya önce açılıp gösterilir, fotoğraflar ancak onaydan sonra yazılır; vazgeçen kullanıcının verisine dokunulmaz.
 - **Servis çalışanı yeni sürümü zorla devreye almaz.** Açık sayfanın dosyaları altından çekilmesin diye yeni sürüm sekmeler kapanınca başlar.
 - Eski Neon verisi `scripts/neon-yedek-al.ts` ile yedek dosyasına çevrilebilir; betik veritabanını yalnızca okur.
-- `vercel.json`, Vercel'in otomatik yayınını kapatır: eski, girişli sürüm orada olduğu gibi kalır, yeni sürüm yalnızca GitHub Pages'e çıkar.
+- `master` dalına her gönderim iki yeri de yeniler: Vercel hesaplı sürümü, GitHub Actions hesapsız sürümü. Hesap tabloları `npm run db:kur` ile 24 Aralık 2026'da kuruldu.
 - **Taşma testi tek yazı tipine güvenmemeli.** Linux'un yazı tipi Windows'unkinden geniş olduğu için Bugün sayfası 320 pikselde yalnızca CI'da 3 px taşıyordu. Sütunlar artık `grid-cols-1` ile sınırlı, test de harf aralığını açarak geniş yazıyı taklit ediyor.
 - `package-lock.json` CI'daki npm sürümüyle uyumlu olmalı; eski npm eksik isteğe bağlı paketleri fark etmiyor.
