@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { setMastery, setTopicDone, topicState } from "@/lib/actions";
 import { relativeDay, shortDay } from "@/lib/dates";
 import { weakTopicCounts } from "@/lib/exams";
-import { formatNet } from "@/lib/format";
+import { formatNet, percent } from "@/lib/format";
 import { questionsBySubject, subjectProgress } from "@/lib/stats";
 import { update, useData, useToday } from "@/lib/store";
 import { getSubject, type Topic } from "@/lib/yks/curriculum";
@@ -27,6 +27,15 @@ export function SubjectDetailPage({ subjectId }: { subjectId: string }) {
   const progress = subjectProgress(data, subject);
   const questions = questionsBySubject(data.questions).find((row) => row.subjectId === subjectId);
   const weak = useMemo(() => new Map(weakTopicCounts(data.exams).map((item) => [item.topicId, item.count])), [data.exams]);
+  const byTopic = useMemo(() => {
+    const map = new Map<string, { total: number; correct: number }>();
+    for (const log of data.questions) {
+      if (!log.topicId) continue;
+      const row = map.get(log.topicId) ?? { total: 0, correct: 0 };
+      map.set(log.topicId, { total: row.total + log.correct + log.wrong + log.blank, correct: row.correct + log.correct });
+    }
+    return map;
+  }, [data.questions]);
   const needle = query.trim().toLocaleLowerCase("tr-TR");
   const list = subject.topics.filter((topic) => {
     const done = topicState(data, topic.id).done;
@@ -58,7 +67,7 @@ export function SubjectDetailPage({ subjectId }: { subjectId: string }) {
         <Card>
           {list.length ? (
             <ul className="rows [--row-inset:3.25rem]">
-              {list.map((topic) => <TopicRow key={topic.id} topic={topic} misses={weak.get(topic.id) ?? 0} />)}
+              {list.map((topic) => <TopicRow key={topic.id} topic={topic} misses={weak.get(topic.id) ?? 0} solved={byTopic.get(topic.id)} />)}
             </ul>
           ) : (
             <Empty
@@ -72,7 +81,7 @@ export function SubjectDetailPage({ subjectId }: { subjectId: string }) {
   );
 }
 
-function TopicRow({ topic, misses }: { topic: Topic; misses: number }) {
+function TopicRow({ topic, misses, solved }: { topic: Topic; misses: number; solved?: { total: number; correct: number } }) {
   const data = useData();
   const today = useToday();
   const state = topicState(data, topic.id);
@@ -81,6 +90,7 @@ function TopicRow({ topic, misses }: { topic: Topic; misses: number }) {
     LEVELS[topic.level],
     state.doneAt && `${shortDay(state.doneAt)} bitti`,
     review && `tekrar: ${review < today ? "gecikti" : relativeDay(review, today).toLocaleLowerCase("tr-TR")}`,
+    solved && `${solved.total} soru, %${percent(solved.correct, solved.total)} doğru`,
     misses > 0 && `denemelerde ${misses} kez eksik`,
   ].filter(Boolean);
   return (
@@ -92,10 +102,7 @@ function TopicRow({ topic, misses }: { topic: Topic; misses: number }) {
           update((current) => setTopicDone(current, topic.id, done, today));
           if (!done && (state.mastery || state.review)) {
             toast("Konu yeniden açıldı", () =>
-              update((current) => ({
-                ...setTopicDone(current, topic.id, true, today),
-                topics: { ...current.topics, [topic.id]: before.topics[topic.id] },
-              })),
+              update((current) => ({ ...current, topics: before.topics, plans: before.plans, calendar: before.calendar })),
             );
           }
         }}
@@ -104,7 +111,12 @@ function TopicRow({ topic, misses }: { topic: Topic; misses: number }) {
         <p className={cn("t-sub font-medium", state.done && "text-ink-2")}>{topic.name}</p>
         <p className="t-foot text-ink-2">{notes.join(", ")}</p>
       </div>
-      <Stars value={state.mastery} label={topic.name} onChange={(value) => update((current) => setMastery(current, topic.id, value, today))} />
+      <Stars value={state.mastery} label={topic.name} onChange={(value) => {
+        const before = data;
+        update((current) => setMastery(current, topic.id, value, today));
+        // Yıldız vermek konuyu da bitirir; yanlışlıkla dokunan geri alabilsin.
+        if (value !== null && !state.done) toast(`${topic.name} bitti olarak işaretlendi`, () => update((current) => ({ ...current, topics: before.topics, plans: before.plans, calendar: before.calendar })));
+      }} />
     </li>
   );
 }

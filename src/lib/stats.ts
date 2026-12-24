@@ -1,9 +1,11 @@
 import { addDays, daysBetween, type DayKey } from "@/lib/dates";
-import { byNewest, fullExams, totalNet, weakTopicCounts } from "@/lib/exams";
+import { byNewest, fullExams, hasAllNets, recentNets, totalNet, weakTopicCounts } from "@/lib/exams";
 import { percent } from "@/lib/format";
 import { reviewQueue } from "@/lib/review";
-import type { AppData } from "@/lib/store/types";
+import { isOverdue } from "@/lib/schedule";
+import type { AppData, Plan } from "@/lib/store/types";
 import { examsForTrack, subjectsForTrack, type ExamType, type Subject } from "@/lib/yks/curriculum";
+import { estimate, TRACK_SCORE, type Nets } from "@/lib/yks/score";
 import { activePlan } from "@/lib/actions";
 
 export interface Progress {
@@ -63,6 +65,16 @@ export function dayStats(data: AppData, from: DayKey, to: DayKey): DayStat[] {
     stat.questions += item.correct + item.wrong + item.blank;
     stat.correct += item.correct;
   }
+  // Denemede işaretlenen sorular ve yazılan süre de o günün çalışmasıdır.
+  for (const exam of data.exams) {
+    const stat = map.get(exam.day);
+    if (!stat) continue;
+    stat.minutes += exam.minutes ?? 0;
+    for (const section of exam.sections) {
+      stat.questions += section.correct + section.wrong;
+      stat.correct += section.correct;
+    }
+  }
   for (const state of Object.values(data.topics)) {
     const stat = state.doneAt ? map.get(state.doneAt) : undefined;
     if (stat) stat.topics += 1;
@@ -75,6 +87,7 @@ export function activeDays(data: AppData): Set<DayKey> {
   for (const item of data.sessions) days.add(item.day);
   for (const item of data.questions) days.add(item.day);
   for (const item of data.exams) days.add(item.day);
+  for (const item of data.books) if (item.last) days.add(item.last);
   for (const state of Object.values(data.topics)) {
     if (state.doneAt) days.add(state.doneAt);
     if (state.review?.last) days.add(state.review.last);
@@ -109,8 +122,22 @@ export function todayPlanItems(data: AppData, today: DayKey) {
   return {
     plan,
     items: plan?.items.filter((item) => item.day === today) ?? [],
-    overdue: plan?.items.filter((item) => !item.done && item.day < today) ?? [],
+    overdue: plan?.items.filter((item) => isOverdue(item, today)) ?? [],
   };
+}
+
+/** Program ilerlemesi. Kaçırılmış rutinler telafi edilmediği için sayılmaz. */
+export function planProgress(plan: Plan, today: DayKey): Progress {
+  const counted = plan.items.filter((item) => item.kind !== "routine" || item.done || item.day >= today);
+  const done = counted.filter((item) => item.done).length;
+  return { done, total: counted.length, percent: percent(done, counted.length) };
+}
+
+/** Adayın puan türünde tahmin; bir testin neti hiç bilinmiyorsa null. */
+export function trackEstimate(data: AppData, nets: Nets = recentNets(data)) {
+  const { track, diploma, placedLastYear } = data.profile;
+  const type = TRACK_SCORE[track];
+  return hasAllNets(type, nets) ? estimate(type, nets, diploma, placedLastYear) : null;
 }
 
 export interface SubjectQuestions {

@@ -1,4 +1,5 @@
 import type { Track } from "./curriculum";
+import { possibleNets } from "./sections";
 import { EXAM_2026, PLACEMENT_2025, PLACEMENT_2026, type Row } from "./tables";
 
 export type ScoreType = "TYT" | "SAY" | "SOZ" | "EA" | "DIL";
@@ -18,34 +19,39 @@ interface Formula {
   perNet: Record<string, number>;
 }
 
-/** Net başına yaklaşık puan, 2026. Kaynak ve sınırlar: docs/ARASTIRMA.md, bölüm 3. */
+/**
+ * Net başına yaklaşık puan, 2026 (canlikoc.com, sonuç belgelerinden hesaplanmış).
+ * ÖSYM katsayı yayımlamaz ama yöntemi denetlenebilir: TYT testlerinin birbirine
+ * oranı her puan türünde, ortak AYT testlerininki de EA ve sözelde aynı olmalıdır;
+ * bu tablo buna uyar. Kaynak ve sınırlar: docs/ARASTIRMA-2.md, bölüm 1.3.
+ */
 export const FORMULAS: Record<ScoreType, Formula> = {
-  TYT: { base: 150.29, perNet: { turkce: 2.75, sosyal: 3.08, tyt_matematik: 3.3, fen: 2.48 } },
+  TYT: { base: 150.77, perNet: { turkce: 2.71, sosyal: 3.13, tyt_matematik: 3.25, fen: 2.58 } },
   SAY: {
-    base: 124.82,
+    base: 121.77,
     perNet: {
-      turkce: 1.23, sosyal: 1.24, tyt_matematik: 1.61, fen: 1.08,
-      ayt_matematik: 2.83, fizik: 2.58, kimya: 2.55, biyoloji: 2.69,
+      turkce: 1.23, sosyal: 1.42, tyt_matematik: 1.47, fen: 1.17,
+      ayt_matematik: 3.02, fizik: 2.53, kimya: 2.52, biyoloji: 2.61,
     },
   },
   EA: {
-    base: 125.27,
+    base: 123.59,
     perNet: {
-      turkce: 1.14, sosyal: 1.38, tyt_matematik: 1.43, fen: 1.16,
-      ayt_matematik: 2.94, edebiyat: 3.31, tarih: 2.37, cografya: 2.33,
+      turkce: 1.2, sosyal: 1.38, tyt_matematik: 1.43, fen: 1.14,
+      ayt_matematik: 2.94, edebiyat: 3.28, tarih: 2.37, cografya: 2.55,
     },
   },
   SOZ: {
-    base: 132.2,
+    base: 122.83,
     perNet: {
-      turkce: 1.06, sosyal: 1.23, tyt_matematik: 1.28, fen: 0.99,
-      edebiyat: 3.09, tarih: 2.15, cografya: 2.23, tarih2: 2.93, cografya2: 2.68,
-      felsefe: 3.86, din: 1.86,
+      turkce: 1.14, sosyal: 1.32, tyt_matematik: 1.37, fen: 1.09,
+      edebiyat: 3.13, tarih: 2.26, cografya: 2.43, tarih2: 3.24, cografya2: 2.93,
+      felsefe: 4.2, din: 1.99,
     },
   },
   DIL: {
-    base: 110.6,
-    perNet: { turkce: 1.42, sosyal: 1.66, tyt_matematik: 1.71, fen: 1.33, ydt: 2.57 },
+    base: 109.65,
+    perNet: { turkce: 1.42, sosyal: 1.64, tyt_matematik: 1.71, fen: 1.35, ydt: 2.59 },
   },
 };
 
@@ -140,6 +146,14 @@ export function scoreForRank(type: ScoreType, rank: number, table: RankTable): n
   return list.at(-1)![0];
 }
 
+/** Puan `margin` kadar oynarsa sıranın düşeceği aralık: [iyi, kötü]. */
+export function rankRange(estimate: Estimate, margin = 5): [best: number, worst: number] {
+  const [score, table] = estimate.bonus > 0
+    ? [estimate.placement, "placement2026" as const]
+    : [estimate.exam, "exam2026" as const];
+  return [rankOf(estimate.type, score + margin, table), rankOf(estimate.type, score - margin, table)];
+}
+
 export interface Estimate {
   type: ScoreType;
   exam: number;
@@ -178,25 +192,33 @@ export function netImpact(
   const now = estimate(type, nets, diploma, placedLastYear);
   if (!now) return [];
   return Object.entries(FORMULAS[type].perNet)
-    .filter(([key]) => (nets[key] ?? 0) + 1 <= (maxByKey[key] ?? Infinity))
-    .map(([key, points]) => {
+    .filter(([key]) => {
+      // 6 soruda 4,75'ten (5 doğru, 1 yanlış) 5,75'e çıkılamaz; boş soru kalmamıştır.
+      const next = (nets[key] ?? 0) + 1;
+      const max = maxByKey[key];
+      return max === undefined || next < 0 || possibleNets(max).includes(next);
+    })
+    .flatMap(([key, points]) => {
       const next = estimate(
         type, { ...nets, [key]: (nets[key] ?? 0) + 1 }, diploma, placedLastYear,
-      )!;
-      return { key, points, places: Math.max(0, now.rank - next.rank) };
+      );
+      // 500 puana dayanınca bir net daha bir şey kazandırmaz.
+      if (!next || next.exam <= now.exam) return [];
+      return [{ key, points, places: Math.max(0, now.rank - next.rank) }];
     })
     .sort((a, b) => b.points - a.points);
 }
 
 /** Kılavuzdaki başarı sırası şartları (2026). */
-export const RANK_LIMITS: Array<{ name: string; type: ScoreType; rank: number }> = [
+export const RANK_LIMITS: Array<{ name: string; type: ScoreType; rank: number; note?: string }> = [
   { name: "Tıp", type: "SAY", rank: 50_000 },
   { name: "Diş hekimliği", type: "SAY", rank: 80_000 },
   { name: "Eczacılık", type: "SAY", rank: 100_000 },
   { name: "Hukuk", type: "EA", rank: 100_000 },
   { name: "Mimarlık", type: "SAY", rank: 250_000 },
-  { name: "Mühendislik", type: "SAY", rank: 300_000 },
+  { name: "Mühendislik", type: "SAY", rank: 300_000, note: "Orman, ziraat gibi bazı bölümlerde aranmaz" },
   { name: "Öğretmenlik", type: "SAY", rank: 300_000 },
   { name: "Öğretmenlik", type: "EA", rank: 300_000 },
   { name: "Öğretmenlik", type: "SOZ", rank: 300_000 },
+  { name: "Öğretmenlik", type: "DIL", rank: 300_000 },
 ];

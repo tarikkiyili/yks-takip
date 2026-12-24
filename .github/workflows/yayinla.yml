@@ -31,7 +31,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Hesaplı, sunuculu sürüm de derlenebilmeli; Pages için statik sürüm yayınlanır.
       - run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ""
+      - run: npm run build:statik
       - uses: actions/upload-artifact@v7
         with:
           name: site

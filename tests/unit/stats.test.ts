@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fullExams, isFullExam, recentNets, totalNet, weakTopicCounts } from "@/lib/exams";
-import { activeDays, advice, dayStats, priorities, questionsBySubject, streakOf } from "@/lib/stats";
+import { fullExams, goalTotal, hasAllNets, isBranchExam, isFullExam, recentNets, totalNet, weakTopicCounts } from "@/lib/exams";
+import { activeDays, advice, dayStats, planProgress, priorities, questionsBySubject, streakOf, trackEstimate } from "@/lib/stats";
+import { TRACKS } from "@/lib/yks/curriculum";
+import { possibleNets, sectionsFor } from "@/lib/yks/sections";
 import { dataWith, plan, planItem, TODAY, tytExam } from "../factory";
 
 const question = (id: string, day: string, subjectId: string, correct: number, wrong: number, blank: number) =>
@@ -63,5 +65,57 @@ describe("istatistik", () => {
     const data = dataWith({ plans: [plan([planItem({ day: "2026-12-20" })])] });
     expect(advice(data, TODAY)[0].id).toBe("overdue");
     expect(advice(dataWith(), TODAY)[0].id).toBe("plan");
+  });
+});
+
+const examOf = (id: string, type: "TYT" | "AYT" | "YDT", sections: Array<[string, number, number]>, day = TODAY) =>
+  ({ ...tytExam(id, day, [0, 0, 0, 0]), exam: type, sections: sections.map(([key, correct, wrong]) => ({ key, correct, wrong })) });
+const SAY_AYT: Array<[string, number, number]> = [["ayt_matematik", 25, 0], ["fizik", 8, 0], ["kimya", 8, 0], ["biyoloji", 8, 0]];
+
+describe("ortalama ve kapsam", () => {
+  it("ortalama, o testte çıkabilecek bir nettir", () => {
+    const exams = [[6, 0], [5, 0], [5, 1]].map(([correct, wrong], index) => examOf(String(index), "AYT", [["cografya", correct, wrong]]));
+    const net = recentNets(dataWith({ exams })).cografya;
+    expect(possibleNets(6)).toContain(net);
+    expect(net).toBe(5);
+  });
+  it("eksi ortalama sıfıra çekilmez", () => {
+    expect(recentNets(dataWith({ exams: [examOf("1", "AYT", [["din", 0, 6]])] })).din).toBe(-1.5);
+  });
+  it("bir testin neti bilinmiyorsa sıra tahmin edilmez", () => {
+    const tyt = tytExam("1", TODAY, [30, 12, 25, 12]);
+    expect(trackEstimate(dataWith({ exams: [tyt, examOf("2", "AYT", [["fizik", 10, 0]])] }))).toBeNull();
+    expect(trackEstimate(dataWith({ exams: [tyt, examOf("3", "AYT", SAY_AYT)] }))).not.toBeNull();
+    expect(hasAllNets("TYT", recentNets(dataWith({ exams: [tyt] })))).toBe(true);
+  });
+  it.each(TRACKS.map((track) => track.value))("%s: kendi alanının denemesi branş sayılmaz", (track) => {
+    for (const type of ["TYT", "AYT", "YDT"] as const) {
+      const defs = sectionsFor(type, track);
+      if (defs.length) expect(isBranchExam(examOf("1", type, defs.map((def) => [def.key, 1, 0])))).toBe(false);
+    }
+    expect(isBranchExam(examOf("2", "AYT", [["fizik", 1, 0]]))).toBe(true);
+  });
+  it("sayısal denemesi eşit ağırlık eğilimine karışmaz", () => {
+    const data = dataWith({ exams: [examOf("1", "AYT", SAY_AYT)] });
+    expect(fullExams(data, "AYT")).toHaveLength(1);
+    expect(fullExams({ ...data, profile: { ...data.profile, track: "ESIT_AGIRLIK" } }, "AYT")).toEqual([]);
+  });
+  it("toplam hedef ancak bütün testlere hedef yazılınca vardır", () => {
+    expect(goalTotal({ turkce: 34 }, "TYT", "SAYISAL")).toBeNull();
+    expect(goalTotal({ turkce: 34, sosyal: 14, tyt_matematik: 30.25, fen: 0 }, "TYT", "SAYISAL")).toBe(78.25);
+    expect(goalTotal({}, "AYT", "DIL")).toBeNull();
+  });
+});
+
+describe("denemelerin çalışmaya katkısı", () => {
+  it("deneme süresi ve işaretlenen sorular bir kez sayılır, süresiz deneme süre eklemez", () => {
+    const timed = { ...tytExam("1", TODAY, [30, 10, 20, 10], 2), minutes: 165 };
+    const [day] = dayStats(dataWith({ exams: [timed, tytExam("2", TODAY, [1, 0, 0, 0])], sessions: [session("s", TODAY, 40)] }), TODAY, TODAY);
+    expect(day).toMatchObject({ minutes: 205, questions: 79, correct: 71 });
+  });
+  it("kaçırılan rutinler program ilerlemesini düşürmez", () => {
+    const routine = (id: string, day: string, done = false) => planItem({ id, kind: "routine", topicId: null, day, done });
+    const list = plan([routine("a", "2026-12-20"), routine("b", "2026-12-21", true), routine("c", TODAY), planItem({ day: "2026-12-20" })]);
+    expect(planProgress(list, TODAY)).toMatchObject({ done: 1, total: 3 });
   });
 });

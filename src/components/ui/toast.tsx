@@ -16,17 +16,19 @@ const set = (next: Toast | null) => {
   listeners.forEach((listener) => listener());
 };
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+const read = () => current;
+const nothing = () => null;
+
 export const toast = (text: string, undo?: () => void) => set({ id: (counter += 1), text, undo });
 
 export function Toaster() {
-  const item = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current,
-    () => null,
-  );
+  const item = useSyncExternalStore(subscribe, read, nothing);
   useEffect(() => {
     if (!item) return;
     const timer = setTimeout(() => set(null), item.undo ? 7000 : 3500);
@@ -44,7 +46,7 @@ export function Toaster() {
           {item.undo && (
             <button
               type="button"
-              className="press t-sub min-h-10 shrink-0 rounded-full bg-accent px-4 font-semibold text-on-accent"
+              className="press t-sub min-h-10 shrink-0 touch:min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent"
               onClick={() => {
                 item.undo?.();
                 set(null);

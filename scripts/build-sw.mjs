@@ -1,11 +1,14 @@
-// "out" klasöründeki bütün dosyaları çevrimdışı kullanım için listeleyen sw.js üretir.
+// Çevrimdışı kullanım için bütün dosyaları listeleyen sw.js üretir. Statik derlemede "out",
+// sunuculu derlemede ".next" ve "public" klasörlerini okur.
 import { createHash } from "node:crypto";
 import { readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const OUT = path.resolve("out");
+const STATIC = process.env.STATIC_EXPORT === "1";
+const OUT = path.resolve(STATIC ? "out" : "public");
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
+if (STATIC) {
 // Next.js, Windows'ta ön yükleme dosyalarını "__next.a/b.txt" diye yazıp "__next.a.b.txt" diye ister.
 for (const entry of await readdir(OUT, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
@@ -18,14 +21,33 @@ for (const entry of await readdir(OUT, { recursive: true, withFileTypes: true })
   if (entry.isDirectory() && entry.name.startsWith("__next.")) await rm(path.join(entry.parentPath, entry.name), { recursive: true });
 }
 
-const files = (await readdir(OUT, { recursive: true, withFileTypes: true }))
+}
+
+const list = async (root) => (await readdir(root, { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())
-  .map((entry) => path.relative(OUT, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+  .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
+
+const files = (await list(OUT))
   .filter((file) => !/(^|\/)(sw\.js|\.nojekyll)$/.test(file) && !/^_not-found|\.map$/.test(file))
   .sort();
 
 const hash = createHash("sha256");
 for (const file of files) hash.update(file).update(await readFile(path.join(OUT, file)));
+if (!STATIC) {
+  for (const file of await list(".next/static")) {
+    if (/\.map$/.test(file)) continue;
+    files.push(`_next/static/${file}`);
+    hash.update(file);
+  }
+  // Sayfalar derlemede hazırlanır; giriş ve paylaşım sayfaları internet ister.
+  const APP = path.resolve(".next/server/app");
+  for (const file of await list(APP)) {
+    if (!file.endsWith(".html") || /^(_|paylas|sign-)/.test(file)) continue;
+    hash.update(file).update(await readFile(path.join(APP, file)));
+    files.push(file === "index.html" ? file : file.replace(/[.]html$/, "/index.html"));
+  }
+  files.push("manifest.webmanifest");
+}
 const version = hash.digest("hex").slice(0, 12);
 const urls = files.map((file) => `${BASE}/${file.replace(/(^|\/)index\.html$/, "$1")}`);
 
@@ -53,7 +75,9 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(BASE + "/")) return;
+  if (request.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(BASE + "/") || url.pathname.startsWith(BASE + "/api/")) return;
+  // Sunuculu sürümde sayfa verisi, sayfayla aynı adresten istenir; önbellekteki HTML onun yerine geçmez.
+  if (request.headers.has("rsc")) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const page = request.mode === "navigate" && !/[.][^/]+$|[/]$/.test(url.pathname) ? url.pathname + "/" : url.pathname;
@@ -79,5 +103,5 @@ self.addEventListener("notificationclick", (event) => {
 `;
 
 await writeFile(path.join(OUT, "sw.js"), worker);
-await writeFile(path.join(OUT, ".nojekyll"), "");
+if (STATIC) await writeFile(path.join(OUT, ".nojekyll"), "");
 console.log(`sw.js hazır: ${files.length} dosya, sürüm ${version}`);

@@ -2,6 +2,10 @@
 
 import { ChevronDown, Minus, Plus, Search, X } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { toast } from "@/components/ui/toast";
+import { fullDay, isDay } from "@/lib/dates";
+import { formatNet } from "@/lib/format";
+import { nearestNet } from "@/lib/yks/sections";
 import { cn } from "@/lib/utils";
 
 const control =
@@ -85,13 +89,17 @@ const show = (value: number | null) => (value === null ? "" : String(value).repl
 
 /** Türkçe virgülü anlayan, yazarken karışmayan sayı alanı. */
 export function NumberInput({
-  value, onChange, min = 0, max, decimals = 0, className, ...props
+  value, onChange, min = 0, max, decimals = 0, fix, onFixed, className, ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "min" | "max"> & {
   value: number | null;
   onChange: (value: number | null) => void;
   min?: number;
   max: number;
   decimals?: number;
+  /** Yazılanı geçerli en yakın değere çevirir. */
+  fix?: (value: number) => number;
+  /** Yazılan değer çevrildiyse veya en azına yükseltildiyse alandan çıkarken haber verir. */
+  onFixed?: (typed: number, fixed: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -109,13 +117,77 @@ export function NumberInput({
           return;
         }
         setDraft(text);
-        onChange(text === "" || text === "," ? null : Number(parsed.toFixed(decimals)));
+        const next = Number(parsed.toFixed(decimals));
+        onChange(text === "" || text === "," ? null : fix ? fix(next) : next);
       }}
       onBlur={() => {
+        const typed = draft && draft !== "," ? Number(draft.replace(",", ".")) : null;
         setDraft(null);
-        if (value !== null && value < min) onChange(min);
+        // Dokunulmamış alan değişmez; eksi net, üstünden geçince sıfırlanmasın.
+        if (typed === null || value === null) return;
+        if (value < min) {
+          onChange(min);
+          onFixed?.(typed, min);
+        } else if (fix && typed !== value) onFixed?.(typed, value);
       }}
       className={cn(control, "num h-11", className)}
+      {...props}
+    />
+  );
+}
+
+/** Net alanı: o kadar soruda çıkamayacak bir net yazılırsa en yakınına çevirir. */
+export function NetInput({
+  questions, ...props
+}: Omit<ComponentProps<typeof NumberInput>, "max" | "decimals" | "fix" | "onFixed"> & { questions: number }) {
+  return (
+    <NumberInput
+      max={questions} decimals={2} fix={(value) => nearestNet(value, questions)}
+      onFixed={(typed, fixed) => toast(`${questions} soruda ${formatNet(typed)} net çıkmaz, ${formatNet(fixed)} yazıldı`)}
+      {...props}
+    />
+  );
+}
+
+/** Diploma notu, 50 ile 100 arası; boş bırakılabilir. */
+export function DiplomaInput({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
+  return (
+    <NumberInput
+      aria-label="Diploma notu" className="w-24 text-center" min={50} max={100} decimals={2} placeholder="Yok"
+      value={value} onChange={(next) => onChange(next || null)}
+      onFixed={() => toast("Diploma notu en az 50 olur, 50 yazıldı")}
+    />
+  );
+}
+
+/**
+ * Gün alanı. Tarih elle yazılırken geçen yarım veya sınır dışı değerler dışarı
+ * verilmez. Form içinde tarayıcının kendi uyarısı kaydı durdurur; form dışında
+ * alandan çıkınca son geçerli güne dönülür.
+ */
+export function DayInput({
+  value, onChange, min = "2020-01-01", max = "2035-12-31", ...props
+}: Omit<ComponentProps<"input">, "value" | "onChange" | "min" | "max" | "type"> & {
+  value: string;
+  onChange: (day: string) => void;
+  min?: string;
+  max?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      type="date" required min={min} max={max} value={draft ?? value} aria-invalid={draft !== null || undefined}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (!isDay(next) || next < min || next > max) return setDraft(next);
+        setDraft(null);
+        onChange(next);
+      }}
+      onBlur={(event) => {
+        if (draft === null || event.target.form) return;
+        if (isDay(draft)) toast(draft < min ? `En erken ${fullDay(min)} seçilebilir` : `En geç ${fullDay(max)} seçilebilir`);
+        setDraft(null);
+      }}
       {...props}
     />
   );
@@ -156,17 +228,20 @@ export function Stepper({
 }
 
 export function Switch({
-  checked, onChange, label,
+  checked, onChange, label, disabled,
 }: {
+  disabled?: boolean;
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
 }) {
   return (
     <button
-      type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
+      type="button" role="switch" disabled={disabled} aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-8 w-13 shrink-0 rounded-full p-0.5 transition-colors duration-200",
+        "relative h-8 w-13 shrink-0 rounded-full p-0.5 transition-colors duration-200 disabled:opacity-50",
+        // Dokunma alanı görünenden yüksektir.
+        "before:absolute before:inset-x-0 before:-inset-y-1.5",
         checked ? "bg-accent" : "bg-fill-strong",
       )}
     >
@@ -230,7 +305,7 @@ export function Segmented<T extends string>({
         <label
           key={option.value}
           className={cn(
-            "t-foot relative flex min-h-8 cursor-pointer select-none items-center justify-center rounded-[0.6rem] px-2 text-center touch:min-h-10",
+            "t-foot relative flex min-h-8 cursor-pointer select-none items-center justify-center rounded-[0.6rem] px-2 text-center touch:min-h-11",
             "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accent/60",
             option.value === value ? "font-semibold text-ink" : "font-medium text-ink-2 active:opacity-50",
           )}
@@ -258,7 +333,7 @@ export function Chip({
     <button
       type="button" aria-pressed={selected} onClick={onClick}
       className={cn(
-        "press t-foot inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-left font-medium touch:min-h-10",
+        "press t-foot inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-left font-medium touch:min-h-11",
         selected ? "bg-accent text-on-accent" : "bg-fill text-ink", className,
       )}
     >

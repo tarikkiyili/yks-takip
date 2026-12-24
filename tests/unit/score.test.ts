@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  diplomaBonus, estimate, examScore, FORMULAS, isScoreValid, netImpact, rankOf, scoreForRank, type RankTable, type ScoreType,
+  diplomaBonus, estimate, examScore, FORMULAS, isScoreValid, netImpact, RANK_LIMITS, rankOf, rankRange, scoreForRank, type RankTable, type ScoreType,
 } from "@/lib/yks/score";
 import { EXAM_2026, PLACEMENT_2025, PLACEMENT_2026 } from "@/lib/yks/tables";
-import { getSection, netOf, SECTIONS } from "@/lib/yks/sections";
+import { answersFor, getSection, nearestNet, netOf, possibleNets, SECTIONS } from "@/lib/yks/sections";
 
 const TYPES = Object.keys(FORMULAS) as ScoreType[];
 const TABLES: RankTable[] = ["exam2026", "placement2026", "placement2025"];
@@ -98,5 +98,77 @@ describe("tahmin", () => {
     expect(list.some((item) => item.key === "turkce")).toBe(false);
     expect(list.every((item) => item.places > 0)).toBe(true);
     expect(list.map((item) => item.points)).toEqual(list.map((item) => item.points).sort((a, b) => b - a));
+  });
+});
+
+describe("olası netler", () => {
+  const sizes = [...new Set(SECTIONS.flatMap((section) => [section.max, ...(section.parts ?? []).map((part) => part.max)]))];
+  it("6 soruda 5,25 net olmaz; 5 yazılır", () => {
+    expect(possibleNets(6)).not.toContain(5.25);
+    expect(possibleNets(6).slice(-5)).toEqual([3.75, 4, 4.75, 5, 6]);
+    expect(nearestNet(5.25, 6)).toBe(5);
+    expect(nearestNet(5.6, 6)).toBe(6);
+  });
+  it.each(sizes)("%i soru: her net gerçek bir doğru ve yanlış sayısına karşılık gelir", (questions) => {
+    const brute = new Set<number>();
+    for (let correct = 0; correct <= questions; correct += 1) {
+      for (let wrong = 0; correct + wrong <= questions; wrong += 1) if (correct - wrong / 4 >= 0) brute.add(correct - wrong / 4);
+    }
+    expect(possibleNets(questions)).toEqual([...brute].sort((a, b) => a - b));
+    for (const net of possibleNets(questions)) {
+      const { correct, wrong } = answersFor(net);
+      expect(correct + wrong, String(net)).toBeLessThanOrEqual(questions);
+      expect(netOf(correct, wrong)).toBe(net);
+      expect(nearestNet(net, questions)).toBe(net);
+    }
+    // Yazılabilecek her değer olası bir nete iner.
+    for (let value = 0; value <= questions; value += 0.07) expect(possibleNets(questions)).toContain(nearestNet(value, questions));
+  });
+  it("eksi net korunur, çeyreğe yuvarlanır ve en çok yanlışı aşmaz", () => {
+    expect(nearestNet(-1.1, 40)).toBe(-1);
+    expect(nearestNet(-9, 6)).toBe(-1.5);
+    expect(answersFor(-1.25)).toEqual({ correct: 0, wrong: 5 });
+  });
+});
+
+describe("katsayı tutarlılığı", () => {
+  const keys = ["turkce", "sosyal", "tyt_matematik", "fen"];
+  it.each(TYPES)("%s: TYT testlerinin birbirine oranı TYT puanındakiyle aynı", (type) => {
+    const ratios = keys.map((key) => FORMULAS[type].perNet[key] / FORMULAS.TYT.perNet[key]);
+    expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.006);
+  });
+  it("EA ve sözelde ortak testlerin oranı aynı", () => {
+    const ratios = ["edebiyat", "tarih", "cografya"].map((key) => FORMULAS.SOZ.perNet[key] / FORMULAS.EA.perNet[key]);
+    expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.002);
+  });
+  it.each(TYPES)("%s: sıfıra yakın net 100 ile 155 arasında kalır", (type) => {
+    const score = examScore(type, { turkce: 0.5, ayt_matematik: 0.5, edebiyat: 0.5, ydt: 0.5 })!;
+    expect(score).toBeGreaterThan(100);
+    expect(score).toBeLessThan(155);
+  });
+});
+
+describe("sıra aralığı ve net etkisi", () => {
+  const max = Object.fromEntries(SECTIONS.map((item) => [item.key, item.max]));
+  it.each(TYPES.flatMap((type) => [null, 70, 100].map((diploma) => [type, diploma] as const)))("%s, diploma %s: aralık tahmini içerir", (type, diploma) => {
+    for (const share of [0.05, 0.3, 0.6, 0.9, 1]) {
+      const nets = Object.fromEntries(SECTIONS.map((item) => [item.key, nearestNet(item.max * share, item.max)]));
+      const result = estimate(type, nets, diploma)!;
+      const [best, worst] = rankRange(result);
+      expect(best).toBeLessThanOrEqual(result.rank);
+      expect(worst).toBeGreaterThanOrEqual(result.rank);
+      expect(best).toBeGreaterThanOrEqual(1);
+    }
+  });
+  it("yalnızca ulaşılabilir netler önerilir", () => {
+    const nets = { turkce: 30, tyt_matematik: 30, ayt_matematik: 20, edebiyat: 12, tarih: 5, cografya: 4.75 };
+    const suggests = (cografya: number) => netImpact("EA", { ...nets, cografya }, max, null).some((item) => item.key === "cografya");
+    expect([4.75, 4, -0.25].map(suggests)).toEqual([false, true, true]);
+  });
+  it("puan tavandayken fazladan net değer göstermez", () => {
+    expect(netImpact("EA", { ...fullNets, tarih: 9 }, max, 90)).toEqual([]);
+  });
+  it("öğretmenlik şartı dört puan türünde de var", () => {
+    expect(RANK_LIMITS.filter((item) => item.name === "Öğretmenlik").map((item) => item.type).sort()).toEqual(["DIL", "EA", "SAY", "SOZ"]);
   });
 });

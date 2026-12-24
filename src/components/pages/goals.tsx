@@ -2,16 +2,15 @@
 
 import { Page } from "@/components/shell/page";
 import { LinkButton } from "@/components/ui/button";
-import { Field, Input, NumberInput, SettingRow, Stepper } from "@/components/ui/fields";
+import { Field, Input, NetInput, NumberInput, SettingRow, Stepper } from "@/components/ui/fields";
 import { Bar, Card, Section } from "@/components/ui/surface";
 import { addDays, diffDays, weekStart } from "@/lib/dates";
-import { recentNets } from "@/lib/exams";
+import { goalTotal, recentNets } from "@/lib/exams";
 import { formatInt, formatMinutes, formatNet, formatRank, percent } from "@/lib/format";
-import { dayStats } from "@/lib/stats";
+import { dayStats, trackEstimate } from "@/lib/stats";
 import { update, useData, useToday } from "@/lib/store";
 import type { Goals } from "@/lib/store/types";
 import { examsForTrack } from "@/lib/yks/curriculum";
-import { estimate, TRACK_SCORE } from "@/lib/yks/score";
 import { sectionsFor } from "@/lib/yks/sections";
 
 const setGoals = (change: Partial<Goals>) => update((data) => ({ ...data, goals: { ...data.goals, ...change } }));
@@ -21,9 +20,8 @@ export function GoalsPage() {
   const today = useToday();
   const { goals, profile } = data;
   const recent = recentNets(data);
-  const type = TRACK_SCORE[profile.track];
-  const now = estimate(type, recent, profile.diploma, profile.placedLastYear);
-  const planned = estimate(type, goals.nets, profile.diploma, profile.placedLastYear);
+  const now = trackEstimate(data, recent);
+  const planned = trackEstimate(data, goals.nets);
   const from = weekStart(today);
   const week = dayStats(data, from, addDays(from, 6));
   const minutes = week.reduce((sum, day) => sum + day.minutes, 0);
@@ -53,6 +51,7 @@ export function GoalsPage() {
                 {planned.rank <= goals.rank ? "Hedef netlerin bu bölüme yetiyor." : "Hedef netlerini biraz yükseltmen gerekiyor."}
               </p>
             )}
+            {!planned && <p className="t-foot text-ink-2">Hedef netlerinle sıranı görmek için aşağıdaki bütün testlere bir hedef yaz.</p>}
             <LinkButton href="/siralama" variant="tinted">Sıralama hesapla</LinkButton>
           </div>
         </Card>
@@ -79,14 +78,14 @@ export function GoalsPage() {
               const sum = (nets: Record<string, number>) => formatNet(Math.round(list.reduce((all, def) => all + (nets[def.key] ?? 0), 0) * 100) / 100);
               return (
                 <Card key={exam} className="rows">
-                  <div className="flex items-baseline justify-between px-4 py-3"><h3 className="t-headline">{exam}</h3><p className="t-foot num text-ink-2">şimdi {sum(recent)}, hedef {sum(goals.nets)}</p></div>
+                  <div className="flex items-baseline justify-between px-4 py-3"><h3 className="t-headline">{exam}</h3><p className="t-foot num text-ink-2">{list.some((def) => recent[def.key] !== undefined) && `şimdi ${sum(recent)}, `}hedef {goalTotal(goals.nets, exam, profile.track) === null ? "eksik" : sum(goals.nets)}</p></div>
                   {list.map((def) => {
                     const goal = goals.nets[def.key] ?? null;
                     const current = recent[def.key];
                     return (
                       <SettingRow key={def.key} title={def.name} detail={current === undefined ? "Henüz deneme yok" : `Şimdi ${formatNet(current)} net${goal ? (current >= goal ? ", hedefe ulaştın" : `, ${formatNet(Math.round((goal - current) * 100) / 100)} eksik`) : ""}`}>
-                        <NumberInput
-                          aria-label={`${def.name} hedef net`} className="w-20 px-1 text-center font-semibold" max={def.max} decimals={2} placeholder={`/${def.max}`} value={goal}
+                        <NetInput
+                          aria-label={`${def.name} hedef net`} className="w-20 px-1 text-center font-semibold" questions={def.max} placeholder={`/${def.max}`} value={goal}
                           onChange={(value) => {
                             const nets = { ...goals.nets };
                             if (value === null) delete nets[def.key];

@@ -5,7 +5,7 @@
 # YKS Takip
 
 **TYT ve AYT'ye hazırlanırken her gün açacağın çalışma defteri.**<br>
-Konu, program, tekrar, deneme, yanlış ve sıralama tek yerde. Üyelik yok, reklam yok, sunucu yok.
+Konu, program, tekrar, deneme, yanlış ve sıralama tek yerde. Ücretsiz, reklamsız, hesap açmak isteğe bağlı.
 
 ### [Uygulamayı aç →](https://tarikkiyili.github.io/yks-takip/)
 
@@ -32,16 +32,18 @@ Konu, program, tekrar, deneme, yanlış ve sıralama tek yerde. Üyelik yok, rek
 | Sayfa | Ne işe yarar? |
 | --- | --- |
 | **Bugün** | Süre, soru ve program halkaları; sınava kalan gün; çalışma serisi; o an en çok işe yarayacak adım |
-| **Program** | Kalan konularını süresine ve zorluğuna göre günlere dağıtır. Odak ders, dinlenme günü, pazar denemesi seçilir; geciken oturumlar tek dokunuşla yayılır |
+| **Program** | Kalan konularını süresine ve zorluğuna göre günlere dağıtır. Hafta içi ve hafta sonu süresi, günlük paragraf ve problem, pazar denemesi seçilir. Konuların sınava yetişip yetişmediğini söyler, gecikenleri tek dokunuşla yayar |
 | **Takvim** | Program, deneme, gün/hafta/ay planları ve YKS takvimi bir arada |
 | **Dersler** | 23 derste 325 konu; hâkimiyet yıldızı, kalan ve biten süzgeci, arama |
 | **Tekrar** | Biten konuları 1, 3, 7, 14, 30 ve 60 gün sonra yeniden sorar; unutulan başa döner |
 | **Sayaç** | Pomodoro ve kronometre. Sayfayı kapatsan da saymayı sürdürür, bitince günlüğe yazar |
 | **Sorular** | Ders ders doğru, yanlış, boş; günlük hedef ve başarı yüzdesi |
 | **Yanlışlar** | Yapamadığın sorunun fotoğrafını çek, nedenini seç, çözene kadar karşına gelsin |
+| **Kaynaklar** | Soru bankası, kitap ve video serilerinde nerede kaldığın; sınava yetişmek için haftada kaç test gerektiği |
 | **Denemeler** | Genel ve branş denemesi, ders ders giriş, net grafiği, eksik konular |
 | **Sıralama** | Netten puana, puandan sıraya. "Bir net daha yapsam kaç kişi geçerim?" ve "bu sıra için kaç puan gerekir?" sorularının cevabı |
 | **Hedefler** | Bölüm, sıra, ders ders net hedefi; şimdiki halinle arandaki fark |
+| **Grup** | Arkadaşlarınla kodla kurduğun grupta haftalık süre ve soru sıralaması (hesap ister) |
 | **Analiz** | Çalışma ritmi, net gelişimi, öncelikli dersler, yanlışlarının nedeni |
 
 Sayısal, eşit ağırlık, sözel, dil ve yalnızca TYT için ayrı ayrı düzenlenir.
@@ -57,12 +59,13 @@ Sayısal, eşit ağırlık, sözel, dil ve yalnızca TYT için ayrı ayrı düze
   </tr>
 </table>
 
-## Verin sende kalır
+## Verin nerede durur?
 
-- Kayıtların tarayıcının `localStorage` ve `IndexedDB` alanında durur. Uygulama hiçbir yere veri göndermez; testler dış istek atılmadığını da denetler.
-- İlk açılıştan sonra **internetsiz** çalışır. Telefonda "Ana ekrana ekle" ile uygulama gibi kurulur.
-- Hesap olmadığı için cihazlar kendiliğinden eşitlenmez. **Ayarlar → Yedekle** fotoğraflar dahil tek dosya verir; diğer cihazda **Yedekten yükle** ile açılır.
-- Tarayıcı verisini silersen kayıtların da silinir. Ara sıra yedek al.
+- **Hesapsız:** kayıtların yalnızca tarayıcının `localStorage` ve `IndexedDB` alanında durur, hiçbir yere gönderilmez.
+- **Hesaplı** (yukarıdaki GitHub Pages adresinde henüz yok, sunuculu yayında açılır): aynı kayıtlar hesabına da yazılır; telefon, tablet ve bilgisayar kendiliğinden eşitlenir. İki cihazda ayrı ayrı yapılan değişiklikler üç yönlü birleştirilir, biri ötekini ezmez. Son 14 günün herhangi birine dönülebilir.
+- **İnternetsiz:** ilk açılıştan sonra her iki durumda da çalışır. Yazdıkların cihazda bekler, bağlantı gelince hesabına gider.
+- **Koç veya aile için** salt okunur özet bağlantısı açılabilir; notlar ve fotoğraflar görünmez.
+- **Ayarlar → Yedekle** fotoğraflar dahil tek dosya verir. Hesap ve içindeki her şey aynı sayfadan silinir.
 
 ## Sıralama nasıl hesaplanıyor?
 
@@ -86,7 +89,7 @@ Arayüz, Apple'ın WWDC tasarım konuşmalarındaki ilkelerle kuruldu:
 
 ## Geliştirme
 
-Node.js 22 veya üstü yeterli. Ortam değişkeni, veritabanı veya anahtar gerekmez.
+Node.js 22 veya üstü gerekir. Hesap özellikleri olmadan denemek için ortam değişkeni gerekmez.
 
 ```bash
 git clone https://github.com/tarikkiyili/yks-takip.git
@@ -95,33 +98,46 @@ npm install
 npm run dev
 ```
 
+Giriş ve eşitleme için `.env.local` dosyasına [Clerk](https://clerk.com) ve Postgres ([Neon](https://neon.com) gibi) bilgilerini yaz, sonra tabloları kur:
+
+```bash
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+DATABASE_URL=
+```
+
 | Komut | Ne yapar? |
 | --- | --- |
-| `npm run build` | Statik siteyi ve çevrimdışı çalışan dosyasını `out/` klasörüne üretir |
-| `npm start` | `out/` klasörünü yerelde sunar |
-| `npm test` | Kural ve bileşen testleri (Vitest) |
-| `npm run test:e2e` | Telefon, tablet ve bilgisayar boyutunda uçtan uca testler (Playwright, axe). Önce `npm run build` |
+| `npm run db:kur` | Hesap tablolarını kurar; yinelemek güvenlidir |
+| `npm run build`, `npm start` | Hesaplı, sunuculu sürümü derler ve çalıştırır |
+| `npm run build:statik`, `npm run start:statik` | Hesapsız statik sürümü `out/` klasörüne üretir ve sunar |
+| `npm test` | Kural, bileşen, sunucu ve eşitleme testleri (Vitest, bellek içi Postgres) |
+| `npm run test:e2e` | Telefon, tablet ve bilgisayar boyutunda uçtan uca testler (Playwright, axe). Önce `npm run build:statik` |
 | `npm run typecheck`, `npm run lint` | Tip ve kod denetimi |
 
 ```
 src/
-  app/                 rotalar; hepsi statik HTML'e derlenir
+  app/                 rotalar; *.server.ts(x) dosyaları yalnızca sunuculu sürüme girer
   components/pages/    her sayfanın görünümü
+  components/account/  giriş, eşitleme durumu, grup, paylaşım
   components/shared/   sayfalar arası ortak parçalar
   components/ui/       düğme, alan, panel, grafik, halka
   lib/actions.ts       veriyi değiştiren bütün kurallar, saf fonksiyonlar
   lib/schedule.ts      program dağıtma
   lib/review.ts        aralıklı tekrar
   lib/store/           cihazda saklama, doğrulama, yedek
+  lib/sync/            hesapla eşitleme ve üç yönlü birleştirme
+  lib/server/          /api kuralları ve veritabanı
   lib/yks/             müfredat, puan ve sıralama tabloları
 tests/                 birim, bileşen ve uçtan uca testler
 ```
 
-Next.js 16 (statik çıktı), React 19, TypeScript, Tailwind CSS 4, Base UI. Grafik ve durum yönetimi için ek kütüphane yok.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI, Clerk, Postgres. Grafik ve durum yönetimi için ek kütüphane yok. Sayfalar her iki sürümde de önceden hazırlanmış HTML'dir; sunucu yalnızca `/api` için çalışır.
 
 ### Kendi kopyanı yayınla
 
-Depoyu çatalla, **Settings → Pages → Source** alanında **GitHub Actions** seç. Depo adını değiştirdiysen `.github/workflows/yayinla.yml` içindeki `NEXT_PUBLIC_BASE_PATH` değerini de değiştir. `master` dalına her gönderimde testler çalışır, geçerse site yayınlanır.
+- **Hesaplı:** Next.js çalıştıran bir yere (Vercel gibi) bağla, yukarıdaki değişkenleri ekle.
+- **Hesapsız, GitHub Pages:** depoyu çatalla, **Settings → Pages → Source** alanında **GitHub Actions** seç. Depo adını değiştirdiysen `.github/workflows/yayinla.yml` içindeki `NEXT_PUBLIC_BASE_PATH` değerini de değiştir. Testler geçerse `master` dalına her gönderim yayınlanır.
 
 ## Katkı
 

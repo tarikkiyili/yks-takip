@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addDays } from "../../src/lib/dates";
+import { addDays, diffDays, weekdayOf } from "../../src/lib/dates";
 import { emptyData } from "../../src/lib/store/defaults";
+import { getSubject } from "../../src/lib/yks/curriculum";
 import { seed, stored, today } from "./seed";
 
 const onboarded = () => {
@@ -28,12 +29,14 @@ test("ilk açılış: alan seçilir, kaydedilir, yeniden sorulmaz", async ({ pag
 });
 
 test("program: oluştur, oturumu bitir, konu da biter", async ({ page }) => {
-  await seed(page, onboarded());
+  const start = onboarded();
+  // Pazar günü çalışırsa deneme konulara yer bırakmaz.
+  await seed(page, { ...start, planPreference: { ...start.planPreference, withExams: false } });
   await page.goto("./program/?yeni=1");
   await page.getByLabel("Program adı").fill("Deneme programı");
   await page.getByRole("button", { name: "Programı kaydet" }).click();
   await expect(page.getByText("Deneme programı")).toBeVisible();
-  const first = (await saved(page)).plans[0].items.find((item) => item.day === today && item.parts === 1)!;
+  const first = (await saved(page)).plans[0].items.find((item) => item.day === today && item.kind === "topic" && item.parts === 1)!;
   await page.getByRole("checkbox", { name: `${first.title} tamamlandı` }).first().click();
   const data = await saved(page);
   expect(data.topics[first.topicId!]).toMatchObject({ done: true, doneAt: today, review: { next: addDays(today, 1) } });
@@ -142,7 +145,7 @@ test("yanlış defteri: fotoğraf eklenir, yenilemede kalır, yedekle taşınır
 test("ayarlar: tema ve renk hemen uygulanır, yenilemede sıçramaz", async ({ page }) => {
   await seed(page);
   await page.goto("./ayarlar/");
-  await page.getByText("Koyu", { exact: true }).click();
+  await page.locator("main").getByText("Koyu", { exact: true }).click();
   await page.getByRole("radio", { name: "Yeşil" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.waitForTimeout(350);
@@ -192,4 +195,141 @@ test("gezinme: her sayfaya menüden ulaşılır", async ({ page }, info) => {
   await expect(page.getByRole("heading", { level: 1, name: "Sıralama" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+});
+
+test("sıralama: imkânsız net en yakın olası nete iner ve nedeni yazar", async ({ page }) => {
+  const data = onboarded();
+  await seed(page, { ...data, profile: { ...data.profile, track: "ESIT_AGIRLIK" } });
+  await page.goto("./siralama/");
+  const net = page.getByRole("textbox", { name: "Coğrafya-1 net", exact: true });
+  await net.fill("5,25");
+  await net.press("Tab");
+  await expect(net).toHaveValue("5");
+  await expect(page.getByText("6 soruda 5,25 net çıkmaz, 5 yazıldı")).toBeVisible();
+});
+
+test("program: sınava kadar, hafta sonu ayrı süreyle ve rutinlerle kurulur", async ({ page }) => {
+  const data = onboarded();
+  const examDay = addDays(today, 100);
+  await seed(page, {
+    ...data, profile: { ...data.profile, examDay },
+    planPreference: { ...data.planPreference, weekendMinutes: 270, withExams: false },
+  });
+  await page.goto("./program/?yeni=1");
+  await page.getByLabel("Program uzunluğu").selectOption({ label: "Sınava kadar" });
+  await page.getByRole("switch", { name: "Günlük problem" }).click();
+  await page.getByRole("button", { name: "Programı kaydet" }).click();
+  await expect(page.getByText("Sınava kadar program").first()).toBeVisible();
+  const [plan] = (await saved(page)).plans;
+  expect(plan).toMatchObject({ days: diffDays(today, examDay), dailyMinutes: 180, weekendMinutes: 270 });
+  const daily = new Map<string, number>();
+  for (const item of plan.items) daily.set(item.day, (daily.get(item.day) ?? 0) + item.minutes);
+  for (const [day, minutes] of daily) {
+    expect(day < examDay).toBe(true);
+    expect(minutes).toBeLessThanOrEqual(weekdayOf(day) >= 5 ? 270 : 180);
+  }
+  expect(Math.max(...daily.values())).toBeGreaterThan(180);
+  expect(new Set(plan.items.filter((item) => item.kind === "routine").map((item) => item.title))).toEqual(new Set(["Paragraf, 20 soru"]));
+});
+
+test("kaynaklar: eklenir, ilerletilir, geri alınır, silinir", async ({ page }) => {
+  await seed(page, onboarded());
+  await page.goto("./kaynaklar/");
+  await page.getByRole("button", { name: "İlk kaynağını ekle" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Kaynak adı").fill("Paragraf bankası");
+  await sheet.getByLabel("Toplam test").fill("40");
+  await sheet.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Paragraf bankası: 1 test ilerlet" }).click();
+  expect((await saved(page)).books[0]).toMatchObject({ done: 1, total: 40, last: today });
+  await page.getByRole("button", { name: "Paragraf bankası: 1 test geri al" }).click();
+  expect((await saved(page)).books[0].done).toBe(0);
+  await page.getByRole("button", { name: "Paragraf bankası kaynağını düzenle" }).click();
+  await sheet.getByRole("button", { name: "Sil", exact: true }).click();
+  await expect(page.getByText("Kitaplığın boş")).toBeVisible();
+  await page.getByRole("button", { name: "Geri al", exact: true }).click();
+  await expect(page.getByText("Paragraf bankası")).toBeVisible();
+});
+
+test("çalışma günlüğü: kayıt düzenlenir, ikinci kayıt oluşmaz", async ({ page }) => {
+  const session = { id: "s1", day: today, minutes: 40, subjectId: null, notes: "", createdAt: 1 };
+  await seed(page, { ...onboarded(), sessions: [session] });
+  await page.goto("./calisma-gunlugu/");
+  await page.getByRole("button", { name: "40 dk çalışma kaydını düzenle" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Dakika").fill("55");
+  await sheet.getByRole("button", { name: "55 dk kaydet" }).click();
+  await expect(page.getByText("Genel, 55 dk")).toBeVisible();
+  expect((await saved(page)).sessions).toEqual([{ ...session, minutes: 55 }]);
+});
+
+test("deneme: eksik çıkan bitmiş konu yarının tekrarına gelir", async ({ page }) => {
+  const topic = getSubject("tyt-turkce")!.topics[0];
+  await seed(page, {
+    ...onboarded(),
+    topics: { [topic.id]: { done: true, doneAt: addDays(today, -20), mastery: 4, review: { stage: 4, next: addDays(today, 30), last: addDays(today, -5) } } },
+  });
+  await page.goto("./denemeler/?yeni=1");
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Türkçe doğru").fill("30");
+  await sheet.getByRole("button", { name: "Türkçe", exact: true }).click();
+  await sheet.getByRole("button", { name: topic.name, exact: true }).click();
+  await sheet.getByRole("button", { name: /net, kaydet$/ }).click();
+  await expect(page.getByText(/1 konu yarının tekrarına eklendi/)).toBeVisible();
+  const data = await saved(page);
+  expect(data.topics[topic.id].review).toMatchObject({ next: addDays(today, 1) });
+  expect(data.exams[0].weakTopics).toEqual([topic.id]);
+});
+
+test("sayaç: deneme geri sayar, süre sonuç formuna geçer ve bir kez sayılır", async ({ page }) => {
+  await page.clock.install({ time: new Date(`${today}T10:00:00`) });
+  await seed(page, onboarded());
+  await page.goto("./calisma-gunlugu/");
+  await page.getByText("Deneme", { exact: true }).click();
+  await expect(page.getByRole("timer")).toHaveText("2:45:00");
+  await page.getByRole("button", { name: "Başlat" }).click();
+  await page.clock.runFor(10 * 60_000);
+  await page.reload();
+  await expect(page.getByRole("timer")).toHaveText(/^2:3[45]:\d\d$/);
+  await page.getByRole("button", { name: "Bitir ve sonucunu gir" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByLabel("Süre (dakika)")).toHaveValue("10");
+  await sheet.getByLabel("Türkçe doğru").fill("30");
+  await sheet.getByRole("button", { name: /net, kaydet$/ }).click();
+  await page.clock.runFor(1000);
+  await expect(sheet).toBeHidden();
+  const data = await stored(page);
+  expect(data.exams[0]).toMatchObject({ exam: "TYT", minutes: 10, day: today });
+  expect(data.sessions).toEqual([]);
+  await page.goto("./calisma-gunlugu/");
+  await expect(page.getByRole("timer")).toHaveText("2:45:00");
+});
+
+test("kenar çubuğu: kısa pencerede de kaydırmadan sığar", async ({ page }, info) => {
+  test.skip(info.project.name !== "masaustu");
+  await seed(page);
+  for (const size of [{ width: 1024, height: 600 }, { width: 1366, height: 650 }]) {
+    await page.setViewportSize(size);
+    await page.goto("./takvim/");
+    const nav = page.getByRole("navigation", { name: "Ana gezinme" });
+    await expect(nav).toBeVisible();
+    expect(await nav.evaluate((element) => element.scrollHeight - element.clientHeight), `${size.width}x${size.height}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("takvim: program sayfaları arasında geçiş", async ({ page }) => {
+  await seed(page);
+  await page.goto("./takvim/");
+  const nav = page.getByRole("navigation", { name: "Program sayfaları" });
+  await expect(nav.getByRole("link")).toHaveCount(3);
+  await expect(nav.getByRole("link", { name: "Takvim" })).toHaveAttribute("aria-current", "page");
+});
+
+test("telefon: tema başlıktaki düğmeyle değişir", async ({ page }, info) => {
+  test.skip(info.project.name !== "telefon");
+  await seed(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Koyu temaya geç" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
 });

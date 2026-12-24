@@ -6,7 +6,7 @@ import { PlanRow } from "@/components/shared/plan-row";
 import { SubjectMark, SubjectSelect, subjectName, TopicSelect } from "@/components/shared/subject";
 import { Page } from "@/components/shell/page";
 import { Button, IconButton } from "@/components/ui/button";
-import { CheckCircle, Field, Input, Segmented } from "@/components/ui/fields";
+import { CheckCircle, DayInput, Field, Input, Segmented } from "@/components/ui/fields";
 import { Sheet } from "@/components/ui/sheet";
 import { Card, IconTile, RowLink, Section } from "@/components/ui/surface";
 import { toast } from "@/components/ui/toast";
@@ -14,6 +14,8 @@ import { activePlan, putItem, toggleCalendarEntry } from "@/lib/actions";
 import { addDays, addMonths, formatDay, longDay, monthGrid, monthOf, shortDay, WEEKDAYS, weekStart } from "@/lib/dates";
 import { totalNet } from "@/lib/exams";
 import { formatMinutes, formatNet } from "@/lib/format";
+import { activeDays, dayStats } from "@/lib/stats";
+import { DEFAULT_EXAM_DAY } from "@/lib/store/defaults";
 import { newId, removeWithUndo, update, useData, useToday } from "@/lib/store";
 import type { CalendarEntry } from "@/lib/store/types";
 import { getTopic, subjectsForTrack } from "@/lib/yks/curriculum";
@@ -29,6 +31,10 @@ const OFFICIAL: Array<{ from: string; to: string; label: string }> = [
   { from: "2027-06-20", to: "2027-06-20", label: "AYT ve YDT" },
   { from: "2027-07-21", to: "2027-07-21", label: "YKS sonuçları" },
 ];
+
+/** Aday sınav gününü değiştirdiyse o gün de takvimde görünür. */
+const officialDays = (examDay: string) =>
+  examDay === DEFAULT_EXAM_DAY ? OFFICIAL : [...OFFICIAL, { from: examDay, to: examDay, label: "Sınav günün" }];
 
 export function CalendarPage() {
   const data = useData();
@@ -54,7 +60,7 @@ export function CalendarPage() {
     for (const item of activePlan(data)?.items ?? []) task(item.day, item.done);
     for (const entry of data.calendar) if (entry.scope === "DAY") task(entry.day, entry.done);
     for (const exam of data.exams) at(exam.day).exam = true;
-    for (const session of data.sessions) at(session.day).studied = true;
+    for (const day of activeDays(data)) at(day).studied = true;
     return map;
   }, [data]);
 
@@ -98,7 +104,7 @@ export function CalendarPage() {
             {weeks.flat().map((day) => {
               const mark = marks.get(day);
               const outside = monthOf(day) !== month;
-              const official = OFFICIAL.some((item) => item.from === day || item.to === day);
+              const official = officialDays(data.profile.examDay).some((item) => item.from === day || item.to === day);
               const labels = [
                 mark?.tasks && `${mark.tasks} plan`, mark?.exam && "deneme", mark?.studied && "çalışıldı", official && "YKS takvimi",
               ].filter(Boolean);
@@ -151,8 +157,8 @@ function DayPanel({ day, onAdd }: { day: string; onAdd: () => void }) {
   const items = plan?.items.filter((item) => item.day === day) ?? [];
   const entries = data.calendar.filter((entry) => entry.scope === "DAY" && entry.day === day);
   const exams = data.exams.filter((exam) => exam.day === day);
-  const minutes = data.sessions.filter((session) => session.day === day).reduce((sum, session) => sum + session.minutes, 0);
-  const official = OFFICIAL.filter((item) => item.from <= day && item.to >= day);
+  const minutes = dayStats(data, day, day)[0].minutes;
+  const official = officialDays(data.profile.examDay).filter((item) => item.from <= day && item.to >= day);
   const empty = !items.length && !entries.length && !exams.length && !official.length;
   return (
     <Section
@@ -212,7 +218,7 @@ function EntryRow({ entry }: { entry: CalendarEntry }) {
 }
 
 function EntryForm({ scope: initial, day: initialDay, onClose }: { scope: Scope; day: string; onClose: () => void }) {
-  const { profile, topics } = useData();
+  const { profile, topics, calendar } = useData();
   const [scope, setScope] = useState<Scope>(initial);
   const [day, setDay] = useState(initialDay);
   const [kind, setKind] = useState<"topic" | "free">("topic");
@@ -227,6 +233,9 @@ function EntryForm({ scope: initial, day: initialDay, onClose }: { scope: Scope;
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
+        if (kind === "topic" && calendar.some((entry) => entry.scope === scope && entry.day === target && entry.topicId === topicId)) {
+          return toast("Bu konu orada zaten var");
+        }
         update((data) => putItem(data, "calendar", {
           id: newId(), scope, day: target, topicId: kind === "topic" ? topicId : null,
           title: kind === "topic" ? getTopic(topicId)!.name : title.trim(),
@@ -241,7 +250,7 @@ function EntryForm({ scope: initial, day: initialDay, onClose }: { scope: Scope;
         label="Tarih"
         hint={scope === "WEEK" ? `${shortDay(target)} ile ${shortDay(addDays(target, 6))} arası` : scope === "MONTH" ? formatDay(target, { month: "long", year: "numeric" }) : undefined}
       >
-        {(props) => <Input {...props} type="date" className="bg-card" value={day} onChange={(event) => event.target.value && setDay(event.target.value)} />}
+        {(props) => <DayInput {...props} className="bg-card" value={day} onChange={setDay} />}
       </Field>
       <Segmented label="Plan türü" value={kind} onChange={setKind} options={[{ value: "topic", label: "Konu" }, { value: "free", label: "Serbest" }]} />
       {kind === "topic" ? (

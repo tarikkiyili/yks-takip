@@ -1,4 +1,4 @@
-import { addDays, type DayKey } from "@/lib/dates";
+import { addDays, diffDays, type DayKey } from "@/lib/dates";
 import type { AppData, Review } from "@/lib/store/types";
 import { getTopic, subjectsForTrack } from "@/lib/yks/curriculum";
 
@@ -7,27 +7,48 @@ export const REVIEW_STEPS = [1, 3, 7, 14, 30, 60];
 
 export type Recall = "forgot" | "hard" | "good";
 
-export const firstReview = (today: DayKey): Review => ({
-  stage: 0, next: addDays(today, REVIEW_STEPS[0]), last: null,
+/**
+ * Aralığı sınava göre ayarlar: tekrar sınavdan sonraya kalıyorsa kalan sürenin
+ * ortasına çekilir. Sınavdan önce gün kalmadıysa null. Geçmiş sınav günü sayılmaz.
+ */
+function nextDay(today: DayKey, gap: number, examDay?: DayKey): DayKey | null {
+  const left = examDay ? diffDays(today, examDay) : 0;
+  if (left <= 0 || gap < left) return addDays(today, gap);
+  return left > 1 ? addDays(today, Math.floor(left / 2)) : null;
+}
+
+export const firstReview = (today: DayKey, examDay?: DayKey): Review => ({
+  stage: 0, next: nextDay(today, REVIEW_STEPS[0], examDay), last: null,
 });
 
-export function answerReview(review: Review, recall: Recall, today: DayKey): Review {
-  if (recall === "forgot") return { stage: 0, next: addDays(today, 1), last: today };
+export function answerReview(review: Review, recall: Recall, today: DayKey, examDay?: DayKey): Review {
+  if (recall === "forgot") return { stage: 0, next: nextDay(today, 1, examDay), last: today };
   if (recall === "hard") {
     // Basamak değişmez; aralığın yarısı kadar sonra yeniden sorulur.
     const gap = Math.max(1, Math.round(REVIEW_STEPS[Math.min(review.stage, 5)] / 2));
-    return { stage: review.stage, next: addDays(today, gap), last: today };
+    return { stage: review.stage, next: nextDay(today, gap, examDay), last: today };
   }
   const stage = review.stage + 1;
   return {
     stage,
-    next: stage < REVIEW_STEPS.length ? addDays(today, REVIEW_STEPS[stage]) : null,
+    next: stage < REVIEW_STEPS.length ? nextDay(today, REVIEW_STEPS[stage], examDay) : null,
     last: today,
   };
 }
 
+/** Alanın bitmiş ama tekrar planı olmayan konuları. */
+export const unplannedReviews = (data: AppData) =>
+  subjectsForTrack(data.profile.track).flatMap((subject) => subject.topics)
+    .filter((topic) => data.topics[topic.id]?.done && !data.topics[topic.id].review).length;
+
+/** Günde beş konu; sınava yetişmiyorsa daha çok. */
+export function reviewsPerDay(data: AppData, today: DayKey) {
+  const left = diffDays(today, data.profile.examDay);
+  return left > 0 ? Math.max(5, Math.ceil(unplannedReviews(data) / left)) : 5;
+}
+
 /** Eskiden bitirilmiş konuları yığmadan, günde `perDay` konu olacak şekilde sıraya koyar. */
-export function spreadReviews(data: AppData, today: DayKey, perDay = 5): AppData {
+export function spreadReviews(data: AppData, today: DayKey, perDay = reviewsPerDay(data, today)): AppData {
   const topics = { ...data.topics };
   let index = 0;
   for (const subject of subjectsForTrack(data.profile.track)) {

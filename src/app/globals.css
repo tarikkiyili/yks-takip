@@ -3,6 +3,27 @@
 @custom-variant dark (&:is(.dark *));
 @custom-variant touch (@media (pointer: coarse));
 
+/*
+ * Yan menü yalnızca bütün satırları kaydırmadan sığacaksa görünür; yan tutulan
+ * telefon gibi alçak ekranlarda yerini alt çubuğa bırakır.
+ * rail: ikon şeridi, wide: yazılı geniş çubuk, tall: ferah yükseklik.
+ */
+@custom-variant rail {
+  @media (min-width: 640px) and (min-height: 600px), (min-width: 640px) and (min-height: 540px) and (pointer: fine), (min-width: 1024px) and (min-height: 480px) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant wide {
+  @media (min-width: 1024px) and (min-height: 600px), (min-width: 1024px) and (min-height: 480px) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant tall {
+  @media (min-height: 800px) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
     "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
@@ -31,6 +52,33 @@
   --ease-spring: linear(0, 0.0545, 0.1753, 0.3177, 0.4567, 0.5791, 0.6804, 0.7609, 0.8234, 0.8708, 0.9063, 0.9326, 0.9518, 0.9658, 0.9758, 0.983, 0.9881, 0.9943, 0.9973, 1);
 }
 
+/*
+ * Renkler tür bilgisiyle tanımlanır; böylece tema değişince sayfa bir anda
+ * parlamaz, bütün renkler birlikte yumuşakça geçer.
+ */
+@property --canvas { syntax: "<color>"; inherits: true; initial-value: #f2f2f7; }
+@property --card { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --fill { syntax: "<color>"; inherits: true; initial-value: rgb(118 118 128 / 0.12); }
+@property --fill-strong { syntax: "<color>"; inherits: true; initial-value: rgb(118 118 128 / 0.2); }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #111113; }
+@property --ink-2 { syntax: "<color>"; inherits: true; initial-value: #55555c; }
+@property --ink-3 { syntax: "<color>"; inherits: true; initial-value: #696970; }
+@property --line { syntax: "<color>"; inherits: true; initial-value: rgb(60 60 67 / 0.16); }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #0b63d8; }
+@property --accent-ink { syntax: "<color>"; inherits: true; initial-value: #0a5cc9; }
+@property --accent-soft { syntax: "<color>"; inherits: true; initial-value: #e2ecfa; }
+@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --good { syntax: "<color>"; inherits: true; initial-value: #1a7a3a; }
+@property --good-soft { syntax: "<color>"; inherits: true; initial-value: #e1f3e7; }
+@property --warn { syntax: "<color>"; inherits: true; initial-value: #935300; }
+@property --warn-soft { syntax: "<color>"; inherits: true; initial-value: #fdf0db; }
+@property --bad { syntax: "<color>"; inherits: true; initial-value: #c4251d; }
+@property --bad-soft { syntax: "<color>"; inherits: true; initial-value: #fde9e8; }
+@property --ring-question { syntax: "<color>"; inherits: true; initial-value: #e0830f; }
+@property --ring-plan { syntax: "<color>"; inherits: true; initial-value: #23a455; }
+@property --bar { syntax: "<color>"; inherits: true; initial-value: rgb(248 248 251 / 0.78); }
+
 :root {
   --canvas: #f2f2f7;
   --card: #ffffff;
@@ -56,7 +104,7 @@
   --ring-plan: #23a455;
   --bar: rgb(248 248 251 / 0.78);
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 40px rgb(0 0 0 / 0.16);
-  --tabbar: 0px;
+  --tabbar: calc(3.375rem + env(safe-area-inset-bottom));
   color-scheme: light;
 }
 
@@ -92,6 +140,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   html {
+    transition: 260ms ease-out;
+    transition-property: --canvas, --card, --raised, --fill, --fill-strong, --ink, --ink-2, --ink-3, --line, --accent, --accent-ink, --accent-soft, --on-accent, --good, --good-soft, --warn, --warn-soft, --bad, --bad-soft, --ring-question, --ring-plan, --bar;
     -webkit-text-size-adjust: 100%;
     background: var(--canvas);
     scroll-padding-top: 4.5rem;
@@ -332,6 +382,10 @@
     transition-property: opacity, background-color, color !important;
     scroll-behavior: auto !important;
   }
+  /* Renk geçişi hareket değildir; ani parlaklık değişiminden daha rahattır. */
+  html {
+    transition-property: --canvas, --card, --raised, --fill, --fill-strong, --ink, --ink-2, --ink-3, --line, --accent, --accent-ink, --accent-soft, --on-accent, --good, --good-soft, --warn, --warn-soft, --bad, --bad-soft, --ring-question, --ring-plan, --bar !important;
+  }
   .sheet[data-starting-style],
   .sheet[data-ending-style] {
     transform: none;
@@ -363,9 +417,9 @@
     --line: rgb(255 255 255 / 0.55);
   }
 }
-@media (max-width: 639px) {
+@variant rail {
   :root {
-    --tabbar: calc(3.375rem + env(safe-area-inset-bottom));
+    --tabbar: 0px;
   }
 }
 @media print {

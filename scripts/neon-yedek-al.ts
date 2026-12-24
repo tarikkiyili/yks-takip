@@ -91,7 +91,7 @@ async function main() {
         `select * from "StudyPlanItem" where "planId" = $1 order by "scheduledDate", "order"`, [row.id],
       );
       data.plans.push({
-        id: row.id, name: row.name, strategy: row.strategy, dailyMinutes: row.dailyMinutes,
+        id: row.id, name: row.name, strategy: row.strategy, dailyMinutes: row.dailyMinutes, weekendMinutes: row.dailyMinutes, restDays: [],
         days: row.dayCount, start: dayOf(row.startDate)!, active: position === 0,
         createdAt: +new Date(row.createdAt),
         items: items.map((item) => ({

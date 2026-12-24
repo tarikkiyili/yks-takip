@@ -9,11 +9,11 @@ import { BarChart, LineChart, type Point } from "@/components/ui/charts";
 import { Segmented } from "@/components/ui/fields";
 import { Bar, Card, Empty, RowLink, Section, Stat, StatGrid } from "@/components/ui/surface";
 import { addDays, formatDay, longDay, shortDay, weekStart } from "@/lib/dates";
-import { fullExams, sectionNet, totalNet, weakTopicCounts } from "@/lib/exams";
+import { fullExams, goalTotal, sectionNet, totalNet, weakTopicCounts } from "@/lib/exams";
 import { formatInt, formatMinutes, formatNet, percent, signed } from "@/lib/format";
 import { activeDays, dayStats, priorities, streakOf, type DayStat } from "@/lib/stats";
 import { useData, useToday } from "@/lib/store";
-import { examsForTrack, getTopic, type ExamType } from "@/lib/yks/curriculum";
+import { examsForTrack, getTopic, subjectsForTrack, type ExamType } from "@/lib/yks/curriculum";
 import { sectionsFor } from "@/lib/yks/sections";
 import { REASONS } from "./mistakes";
 
@@ -50,7 +50,8 @@ export function AnalysisPage() {
   const change = (key: Metric) => {
     const old = sum(before, key);
     if (!old) return "önceki dönemde kayıt yok";
-    return `önceki döneme göre ${signed(Math.round(((sum(days, key) - old) / old) * 100))}%`;
+    const rate = Math.round(((sum(days, key) - old) / old) * 100);
+    return rate ? `önceki döneme göre %${formatInt(Math.abs(rate))} ${rate > 0 ? "fazla" : "az"}` : "önceki dönemle aynı";
   };
   const empty = !data.sessions.length && !data.questions.length && !data.exams.length && !Object.values(data.topics).some((topic) => topic.done);
 
@@ -111,7 +112,7 @@ function NetTrend() {
     const found = active && exam.sections.find((item) => item.key === active.key);
     return found ? sectionNet(found) : totalNet(exam);
   };
-  const goal = active ? data.goals.nets[active.key] : defs.reduce((sum, def) => sum + (data.goals.nets[def.key] ?? 0), 0);
+  const goal = active ? data.goals.nets[active.key] : goalTotal(data.goals.nets, type, track);
   const first = valueOf(exams[0]);
   const last = valueOf(exams.at(-1)!);
   return (
@@ -153,8 +154,9 @@ function Priorities() {
 }
 
 function WeakTopics() {
-  const { exams } = useData();
-  const list = weakTopicCounts(exams).slice(0, 5);
+  const { exams, profile } = useData();
+  const allowed = new Set(subjectsForTrack(profile.track).map((subject) => subject.id));
+  const list = weakTopicCounts(exams).filter((item) => allowed.has(getTopic(item.topicId)?.subjectId ?? "")).slice(0, 5);
   return (
     <Section title="Denemelerde eksik çıkanlar" detail="Bütün denemelerinde işaretlediğin konular">
       <Card className="rows overflow-hidden [--row-inset:4rem]">
@@ -168,9 +170,11 @@ function WeakTopics() {
 }
 
 function TimeSplit({ from }: { from: string }) {
-  const { sessions } = useData();
+  const { sessions, exams } = useData();
   const map = new Map<string, number>();
   for (const item of sessions) if (item.day >= from) map.set(item.subjectId ?? "", (map.get(item.subjectId ?? "") ?? 0) + item.minutes);
+  const examMinutes = exams.reduce((sum, exam) => sum + (exam.day >= from ? exam.minutes ?? 0 : 0), 0);
+  if (examMinutes) map.set("deneme", examMinutes);
   const rows = [...map].sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((sum, [, minutes]) => sum + minutes, 0);
   if (!rows.length) return null;
@@ -181,7 +185,7 @@ function TimeSplit({ from }: { from: string }) {
           <div key={id} className="flex items-center gap-3 px-4 py-2.5">
             <SubjectMark id={id} />
             <div className="min-w-0 flex-1">
-              <div className="flex justify-between gap-3"><p className="t-sub font-medium">{subjectName(id)}</p><p className="t-sub num text-ink-2">{formatMinutes(minutes)}</p></div>
+              <div className="flex justify-between gap-3"><p className="t-sub font-medium">{id === "deneme" ? "Denemeler" : subjectName(id)}</p><p className="t-sub num text-ink-2">{formatMinutes(minutes)}</p></div>
               <Bar className="mt-1.5" value={percent(minutes, total)} />
             </div>
           </div>

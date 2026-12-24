@@ -49,3 +49,6 @@ next-env.d.ts
 # testler
 /test-results/
 /playwright-report/
+
+# derlemede üretilir
+/public/sw.js

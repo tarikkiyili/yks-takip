@@ -4,6 +4,7 @@ import { emptyData } from "@/lib/store/defaults";
 import { dataUrlToBlob, getImage, imageIds, putImage } from "@/lib/store/images";
 import { InvalidDataError, normalize } from "@/lib/store/normalize";
 import type { Mistake } from "@/lib/store/types";
+import { getSubject } from "@/lib/yks/curriculum";
 import { dataWith, plan, planItem, TODAY, tytExam } from "../factory";
 
 const mistake = (id: string): Mistake => ({
@@ -117,5 +118,49 @@ describe("depo", () => {
     store.flush();
     vi.unstubAllGlobals();
     expect(messages[0]).toMatch(/depolama alanı doldu/);
+  });
+});
+
+describe("eski ve tutarsız kayıtlar", () => {
+  it("yeni alanları olmayan eski veri varsayılanlarla açılır", () => {
+    const old = JSON.parse(JSON.stringify(dataWith({ plans: [plan([planItem()], { dailyMinutes: 150 })] })));
+    delete old.books;
+    delete old.plans[0].weekendMinutes;
+    delete old.plans[0].restDays;
+    for (const key of ["weekendMinutes", "routines", "pace"]) delete old.planPreference[key];
+    const data = normalize(old);
+    expect(data.books).toEqual([]);
+    expect(data.plans[0].items).toHaveLength(1);
+    expect(data.plans[0].dailyMinutes).toBe(150);
+    expect(Array.isArray(data.plans[0].restDays)).toBe(true);
+    expect(data.planPreference).toEqual(emptyData().planPreference);
+  });
+  it("kesirli soru sayısı, imkânsız hedef net ve başka dersin konusu düzelir", () => {
+    const data = normalize({
+      ...emptyData(), goals: { nets: { cografya: 5.25, turkce: 99, yok: 3 }, rank: 12.4 },
+      exams: [{ ...tytExam("1", TODAY, [1, 1, 1, 1]), sections: [{ key: "fen", correct: 9.6, wrong: 30, parts: { fizik: { correct: 7, wrong: 3 } } }] }],
+      questions: [{ id: "q", day: TODAY, subjectId: "tyt-turkce", topicId: getSubject("tyt-matematik")!.topics[0].id, correct: 3.7, wrong: -2, blank: 1 }],
+    });
+    expect(data.goals.nets).toEqual({ cografya: 5, turkce: 40 });
+    expect(data.goals.rank).toBe(12);
+    const [fen] = data.exams[0].sections;
+    expect(Number.isInteger(fen.correct) && Number.isInteger(fen.wrong)).toBe(true);
+    expect(fen.correct + fen.wrong).toBeLessThanOrEqual(20);
+    expect(fen.parts!.fizik.correct + fen.parts!.fizik.wrong).toBeLessThanOrEqual(7);
+    expect(data.questions[0]).toMatchObject({ topicId: null, correct: 4, wrong: 0 });
+  });
+  it("tek etkin program kalır; hafta ve ay planı takvimde görünen güne oturur", () => {
+    const data = normalize({
+      ...dataWith({ plans: [plan([]), plan([], { id: "p2" })] }),
+      calendar: [["w", "WEEK"], ["m", "MONTH"], ["d", "DAY"]].map(([id, scope]) => ({ id, scope, day: "2026-12-23", topicId: null, title: "x", done: false })),
+    });
+    expect(data.plans.map((item) => item.active)).toEqual([true, false]);
+    expect(data.calendar.map((item) => item.day)).toEqual(["2026-12-21", "2026-12-01", "2026-12-23"]);
+  });
+  it("kaynakta biten, toplamı aşamaz; adsız kaynak alınmaz", () => {
+    const book = { id: "k", name: "Kitap", subjectId: "yok", unit: "cilt", total: 40, done: 90, last: "dün", createdAt: 1 };
+    const { books } = normalize({ ...emptyData(), books: [book, { ...book, id: "b", name: "" }] });
+    expect(books).toHaveLength(1);
+    expect(books[0]).toMatchObject({ subjectId: null, unit: "test", total: 40, done: 40, last: null });
   });
 });

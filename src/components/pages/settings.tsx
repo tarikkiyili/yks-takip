@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { Check, Download, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AccountPanel } from "@/components/account/panel";
+import { useAccount } from "@/components/account/context";
 import { TrackPicker } from "@/components/shell/onboarding";
 import { Page } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Input, NumberInput, Segmented, SettingRow, Stepper, Switch } from "@/components/ui/fields";
+import { DayInput, DiplomaInput, Input, Segmented, SettingRow, Stepper, Switch } from "@/components/ui/fields";
 import { Sheet } from "@/components/ui/sheet";
 import { Card, Section } from "@/components/ui/surface";
 import { toast } from "@/components/ui/toast";
@@ -22,15 +25,17 @@ const setProfile = (change: Partial<Profile>) => update((data) => ({ ...data, pr
 
 export function SettingsPage() {
   const { settings, profile } = useData();
+  const { enabled } = useAccount();
   const custom = !ACCENTS.some((item) => item.value === settings.accent);
   return (
     <Page title="Ayarlar">
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
         <div className="flex flex-col gap-8">
+          <AccountPanel />
           <Section title="Görünüm">
             <Card className="rows">
               <SettingRow title="Tema" stack>
-                <Segmented<ThemeMode> label="Tema" value={settings.mode} onChange={(mode) => setSettings({ mode })} options={[{ value: "system", label: "Cihaza uy" }, { value: "light", label: "Açık" }, { value: "dark", label: "Koyu" }]} />
+                <Segmented<ThemeMode> label="Tema" value={settings.mode} onChange={(mode) => setSettings({ mode })} options={[{ value: "system", label: "Otomatik" }, { value: "light", label: "Açık" }, { value: "dark", label: "Koyu" }]} />
               </SettingRow>
               <SettingRow title="Renk" detail="Seçtiğin renk, yazılar okunur kalacak şekilde ayarlanır." stack>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Vurgu rengi">
@@ -61,10 +66,10 @@ export function SettingsPage() {
               <Card className="rows">
                 <SettingRow title="Adın"><Input aria-label="Adın" className="w-44" maxLength={60} value={profile.name} onChange={(event) => setProfile({ name: event.target.value })} /></SettingRow>
                 <SettingRow title="TYT günü" detail={profile.examDay === DEFAULT_EXAM_DAY ? "2027 YKS takvimine göre" : undefined}>
-                  <Input type="date" aria-label="TYT günü" className="w-auto" value={profile.examDay} onChange={(event) => event.target.value && setProfile({ examDay: event.target.value })} />
+                  <DayInput aria-label="TYT günü" className="w-auto" value={profile.examDay} onChange={(examDay) => setProfile({ examDay })} />
                 </SettingRow>
                 <SettingRow title="Diploma notu" detail="Sıralama hesabında kullanılır.">
-                  <NumberInput aria-label="Diploma notu" className="w-24 text-center" min={50} max={100} decimals={2} placeholder="Yok" value={profile.diploma} onChange={(diploma) => setProfile({ diploma: diploma || null })} />
+                  <DiplomaInput value={profile.diploma} onChange={(diploma) => setProfile({ diploma })} />
                 </SettingRow>
               </Card>
             </div>
@@ -85,6 +90,7 @@ export function SettingsPage() {
           </Section>
           <p className="t-foot px-1 text-ink-2">
             YKS Takip açık kaynaklı ve ücretsizdir.{" "}
+            {enabled && <><Link className="font-medium text-accent-ink underline underline-offset-2" href="/gizlilik">Gizlilik</Link>,{" "}</>}
             <a className="font-medium text-accent-ink underline underline-offset-2" href="https://github.com/tarikkiyili/yks-takip" target="_blank" rel="noreferrer">GitHub&apos;da incele</a>
           </p>
         </div>
@@ -94,6 +100,7 @@ export function SettingsPage() {
 }
 
 function Backup() {
+  const { signedIn } = useAccount();
   const data = useData();
   const today = useToday();
   const file = useRef<HTMLInputElement>(null);
@@ -166,7 +173,7 @@ function Backup() {
         )}
         <SettingRow title="Bütün verileri sil"><Button size="sm" variant="danger" onClick={() => setWiping(true)}><Trash2 className="size-4" aria-hidden />Sil</Button></SettingRow>
       </Card>
-      <p className="t-foot mt-2 px-1 text-ink-2">Kayıtların yalnızca bu tarayıcıda durur, hiçbir yere gönderilmez.</p>
+      <p className="t-foot mt-2 px-1 text-ink-2">{signedIn ? "Kayıtların bu cihazda ve hesabında durur. Yedek, elindeki ek kopyadır." : "Kayıtların yalnızca bu tarayıcıda durur, hiçbir yere gönderilmez."}</p>
 
       <Sheet open={!!pending} onClose={() => setPending(null)} title="Yedek yüklensin mi?" description="Bu cihazdaki kayıtların yerine geçer.">
         {pending && (
@@ -196,7 +203,7 @@ function Backup() {
           </div>
         )}
       </Sheet>
-      <Sheet open={wiping} onClose={() => setWiping(false)} title="Bütün veriler silinsin mi?" description="Konu, deneme, program, soru ve fotoğrafların bu cihazdan kalıcı olarak silinir.">
+      <Sheet open={wiping} onClose={() => setWiping(false)} title="Bütün veriler silinsin mi?" description={signedIn ? "Konu, deneme, program, soru ve fotoğrafların bu cihazdan, hesabından ve öteki cihazlarından silinir. Yalnızca bu cihazı temizlemek için çıkış yapman yeterli." : "Konu, deneme, program, soru ve fotoğrafların bu cihazdan kalıcı olarak silinir."}>
         <div className="flex flex-col gap-2.5">
           <Button variant="tinted" onClick={() => void save()}>Önce yedek al</Button>
           <Button

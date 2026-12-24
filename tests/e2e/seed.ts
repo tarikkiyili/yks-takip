@@ -27,9 +27,9 @@ export function sampleData(): AppData {
   });
   const pending = subjects.flatMap((subject) => subject.topics).filter((topic) => !data.topics[topic.id]?.done);
   const start = addDays(today, -2);
-  const items = buildSchedule({ topics: pending, strategy: "balanced", dailyMinutes: 240, days: 14, start, pace: 2, exams: examsForTrack("SAYISAL") })
+  const items = buildSchedule({ topics: pending, strategy: "balanced", dailyMinutes: 240, weekendMinutes: 300, routines: ["paragraf", "problem"], days: 14, start, pace: 2, exams: examsForTrack("SAYISAL") })
     .map((item, index) => (item.day < today || (item.day === today && index % 2 === 0) ? { ...item, done: true, doneAt: item.day } : item));
-  data.plans = [{ id: "plan", name: "Aralık programı", strategy: "balanced", dailyMinutes: 240, days: 14, start, active: true, createdAt: 1, items }];
+  data.plans = [{ id: "plan", name: "Aralık programı", strategy: "balanced", dailyMinutes: 240, weekendMinutes: 300, restDays: [], days: 14, start, active: true, createdAt: 1, items }];
   const ids = subjects.map((subject) => subject.id);
   for (let back = 0; back < 60; back += 1) {
     if (back % 13 === 9) continue;
@@ -69,6 +69,12 @@ export function sampleData(): AppData {
     mistake("m3", "ayt-kimya", "Mol hesabında virgül hatası.", "islem", addDays(today, 2)),
     mistake("m4", "tyt-turkce", "Paragrafta asıl düşünceyi yardımcı düşünceyle karıştırdım.", "bilgi", today, true),
   ];
+  data.books = [
+    { id: "b1", subjectId: "tyt-matematik", name: "TYT Matematik soru bankası", unit: "test", total: 180, done: 112, last: today, createdAt: 1 },
+    { id: "b2", subjectId: "tyt-turkce", name: "Paragraf soru bankası", unit: "sayfa", total: 320, done: 248, last: addDays(today, -1), createdAt: 2 },
+    { id: "b3", subjectId: "ayt-fizik", name: "AYT Fizik video dersleri", unit: "video", total: 64, done: 21, last: addDays(today, -4), createdAt: 3 },
+    { id: "b4", subjectId: null, name: "TYT deneme seti", unit: "deneme", total: 10, done: 10, last: addDays(today, -6), createdAt: 4 },
+  ];
   data.calendar = [
     { id: "c1", scope: "DAY", day: today, topicId: null, title: "Fizik etüdü, 17.30", done: false },
     { id: "c2", scope: "MONTH", day: `${today.slice(0, 7)}-01`, topicId: null, title: "Paragraf soru bankasını bitir", done: false },
@@ -87,4 +93,4 @@ export async function seed(page: Page, data: AppData = sampleData()) {
 export const stored = (page: Page): Promise<AppData> =>
   page.evaluate(() => JSON.parse(localStorage.getItem("yks-takip:veri") ?? "null"));
 
-export const PAGES = ["", "program/", "takvim/", "hedefler/", "dersler/", "dersler/ayt-matematik/", "tekrar/", "calisma-gunlugu/", "sorular/", "yanlislar/", "denemeler/", "siralama/", "analiz/", "ayarlar/"];
+export const PAGES = ["", "program/", "takvim/", "hedefler/", "dersler/", "dersler/ayt-matematik/", "tekrar/", "calisma-gunlugu/", "sorular/", "yanlislar/", "kaynaklar/", "denemeler/", "siralama/", "analiz/", "ayarlar/"];

@@ -1,21 +1,23 @@
 "use client";
 
 import { ChevronDown, ClipboardList, Pencil, Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { subjectName } from "@/components/shared/subject";
 import { useOpenParam } from "@/components/shared/use-param";
 import { Page } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { LineChart } from "@/components/ui/charts";
-import { Chip, Field, Input, NumberInput, SearchInput, Segmented, Switch, Textarea } from "@/components/ui/fields";
+import { Chip, DayInput, Field, Input, NumberInput, SearchInput, Segmented, SettingRow, Switch, Textarea } from "@/components/ui/fields";
 import { Sheet } from "@/components/ui/sheet";
 import { Badge, Card, Empty, Section, Stat, StatGrid } from "@/components/ui/surface";
 import { toast } from "@/components/ui/toast";
-import { putItem } from "@/lib/actions";
+import { putItem, reviewWeakTopics } from "@/lib/actions";
 import { fullDay, shortDay } from "@/lib/dates";
-import { byNewest, examNets, fullExams, isFullExam, totalNet } from "@/lib/exams";
+import { byNewest, examNets, fullExams, goalTotal, isBranchExam, isFullExam, totalNet } from "@/lib/exams";
 import { formatNet, formatScore, signed } from "@/lib/format";
-import { newId, removeWithUndo, update, useData, useToday } from "@/lib/store";
+import { cleared, elapsedMs, getTimer, setTimer, studyDay } from "@/lib/timer";
+import { getData, newId, removeWithUndo, update, useData, useToday } from "@/lib/store";
 import type { Difficulty, PracticeExam, SectionScore } from "@/lib/store/types";
 import { examsForTrack, getSubject, getTopic, type ExamType } from "@/lib/yks/curriculum";
 import { examScore } from "@/lib/yks/score";
@@ -26,9 +28,25 @@ const DIFFICULTY: Array<{ value: Difficulty; label: string }> = [
   { value: "EASY", label: "Kolay" }, { value: "MEDIUM", label: "Orta" }, { value: "HARD", label: "Zor" },
 ];
 
+/** Sayaçtaki deneme modundan gelen sonuç formu: sınav, süre ve gün hazır gelir. */
+interface TimedExam {
+  exam: ExamType;
+  minutes: number;
+  day: string;
+}
+function timedExam(): TimedExam | null {
+  const [timer, now] = [getTimer(), Date.now()];
+  const minutes = Math.round(elapsedMs(timer, now) / 60_000);
+  return timer.mode === "exam" && minutes > 0 ? { exam: timer.exam ?? "TYT", minutes, day: studyDay(timer, now) } : null;
+}
+
 export function ExamsPage() {
   const data = useData();
-  const types = examsForTrack(data.profile.track);
+  const params = useSearchParams();
+  const [timed, setTimed] = useState(() => (params.has("sayac") ? timedExam() : null));
+  const own = examsForTrack(data.profile.track);
+  // Alan değişince eski sınavın denemeleri görünmez kalmasın.
+  const types = [...own, ...(["AYT", "YDT"] as const).filter((item) => !own.includes(item) && data.exams.some((exam) => exam.exam === item))];
   const [adding, setAdding] = useOpenParam("yeni", "modal");
   const [editing, setEditing] = useState<PracticeExam | null>(null);
   const [type, setType] = useState<ExamType>(() => [...data.exams].sort(byNewest)[0]?.exam ?? "TYT");
@@ -43,7 +61,7 @@ export function ExamsPage() {
   const nets = full.map(totalNet);
   const last = nets.at(-1);
   const average = nets.length ? nets.slice(-5).reduce((sum, net) => sum + net, 0) / Math.min(5, nets.length) : null;
-  const goal = sectionsFor(current, data.profile.track).reduce((sum, section) => sum + (data.goals.nets[section.key] ?? 0), 0);
+  const goal = goalTotal(data.goals.nets, current, data.profile.track);
 
   return (
     <Page
@@ -66,7 +84,7 @@ export function ExamsPage() {
                 <Stat label="Son net" value={formatNet(last!)} detail={nets.length > 1 ? `${signed(Math.round((last! - nets.at(-2)!) * 100) / 100)} net` : shortDay(full.at(-1)!.day)} />
                 <Stat label="Son 5 ortalaması" value={formatNet(Math.round(average! * 10) / 10)} />
                 <Stat label="En yüksek" value={formatNet(Math.max(...nets))} />
-                <Stat label="Hedef" value={goal ? formatNet(goal) : "Yok"} detail={goal ? (last! >= goal ? "ulaştın" : `${formatNet(Math.round((goal - last!) * 100) / 100)} net kaldı`) : "Hedefler sayfasından ekle"} />
+                <Stat label="Hedef" value={goal ? formatNet(goal) : "Yok"} detail={goal ? (last! >= goal ? "ulaştın" : `${formatNet(Math.round((goal - last!) * 100) / 100)} net kaldı`) : "Bütün testlere hedef yaz"} />
               </StatGrid>
               {full.length > 1 && (
                 <Section title="Net gelişimi" detail={goal ? "Kesikli çizgi hedefin" : undefined}>
@@ -91,13 +109,14 @@ export function ExamsPage() {
           </Section>
         </div>
       )}
-      <Sheet open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null); }} title={editing ? "Denemeyi düzenle" : "Deneme ekle"} wide>
+      <Sheet open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null); setTimed(null); }} title={editing ? "Denemeyi düzenle" : "Deneme ekle"} wide>
         {(adding || editing) && (
           <ExamForm
-            key={editing?.id ?? "yeni"} initial={editing} startType={current}
+            key={editing?.id ?? "yeni"} initial={editing} timed={editing ? null : timed} startType={timed && own.includes(timed.exam) ? timed.exam : own.includes(current) ? current : own[0]}
             onClose={(saved) => {
               setAdding(false);
               setEditing(null);
+              setTimed(null);
               if (saved) setType(saved);
             }}
           />
@@ -122,7 +141,7 @@ function ExamRow({ exam, onEdit }: { exam: PracticeExam; onEdit: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="t-sub font-medium">{exam.name}</p>
             <p className="t-foot mt-0.5 text-ink-2">
-              {fullDay(exam.day)}, {DIFFICULTY.find((item) => item.value === exam.difficulty)!.label.toLocaleLowerCase("tr-TR")}{!full && ", branş denemesi"}
+              {fullDay(exam.day)}, {DIFFICULTY.find((item) => item.value === exam.difficulty)!.label.toLocaleLowerCase("tr-TR")}{!full && (isBranchExam(exam) ? ", branş denemesi" : ", başka alanın testleri")}
             </p>
           </div>
           {delta !== null && delta !== 0 && <Badge tone={delta > 0 ? "good" : "bad"} className="hidden sm:inline-flex">{signed(delta)}</Badge>}
@@ -177,9 +196,10 @@ const EMPTY_PAIR: Pair = { correct: null, wrong: null };
 const filled = (pair: Pair | undefined): pair is Pair => !!pair && (pair.correct !== null || pair.wrong !== null);
 
 function ExamForm({
-  initial, startType, onClose,
+  initial, timed, startType, onClose,
 }: {
   initial: PracticeExam | null;
+  timed: TimedExam | null;
   startType: ExamType;
   onClose: (saved?: ExamType) => void;
 }) {
@@ -188,9 +208,9 @@ function ExamForm({
   const track = data.profile.track;
   const [exam, setExam] = useState<ExamType>(initial?.exam ?? startType);
   const [name, setName] = useState(initial?.name ?? "");
-  const [day, setDay] = useState(initial?.day ?? today);
+  const [day, setDay] = useState(initial?.day ?? timed?.day ?? today);
   const [difficulty, setDifficulty] = useState<Difficulty>(initial?.difficulty ?? "MEDIUM");
-  const [minutes, setMinutes] = useState<number | null>(initial?.minutes ?? null);
+  const [minutes, setMinutes] = useState<number | null>(initial?.minutes ?? timed?.minutes ?? null);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [weak, setWeak] = useState<string[]>(initial?.weakTopics ?? []);
   const [detailed, setDetailed] = useState(!!initial?.sections.some((section) => section.parts));
@@ -200,6 +220,7 @@ function ExamForm({
       ...Object.entries(section.parts ?? {}).map(([key, value]) => [`${section.key}.${key}`, value]),
     ])),
   );
+  const [fill, setFill] = useState<boolean | null>(initial ? false : null);
   const [error, setError] = useState("");
 
   // Alan değişmiş olsa da eski denemenin testleri düzenlenebilir kalır.
@@ -214,7 +235,8 @@ function ExamForm({
   const pairOf = (def: SectionDef): Pair => {
     if (!detailed || !def.parts) return values[def.key] ?? EMPTY_PAIR;
     const parts = def.parts.map((part) => values[`${def.key}.${part.key}`]).filter(filled);
-    if (!parts.length) return EMPTY_PAIR;
+    // Ders ayrıntısı girilmemiş testin toplamı kaybolmaz.
+    if (!parts.length) return values[def.key] ?? EMPTY_PAIR;
     return {
       correct: parts.reduce((sum, pair) => sum + (pair.correct ?? 0), 0),
       wrong: parts.reduce((sum, pair) => sum + (pair.wrong ?? 0), 0),
@@ -224,7 +246,18 @@ function ExamForm({
     setError("");
     setValues((current) => ({ ...current, [key]: { ...(current[key] ?? EMPTY_PAIR), ...change } }));
   };
+  const hasParts = (def: SectionDef) => detailed && !!def.parts?.some((part) => filled(values[`${def.key}.${part.key}`]));
+  const toggleDetailed = (on: boolean) => {
+    // Kapatınca derslerin toplamı testin kendi alanına yazılır.
+    if (!on) setValues({ ...values, ...Object.fromEntries(defs.filter(hasParts).map((def) => [def.key, pairOf(def)])) });
+    setDetailed(on);
+  };
   const entered = defs.filter((def) => filled(pairOf(def)));
+  // Genel denemede hiç dokunulmayan test 0 nettir; yoksa deneme branş sayılıp eğilime girmez.
+  const own = sectionsFor(exam, track);
+  const missing = own.filter((def) => !entered.includes(def));
+  const partial = entered.length > 0 && missing.length > 0 && missing.length < own.length;
+  const whole = partial && (fill ?? missing.length < own.length / 2);
   const total = entered.reduce((sum, def) => sum + netOf(pairOf(def).correct ?? 0, pairOf(def).wrong ?? 0), 0);
   const tooMany = (pair: Pair | undefined, max: number) => (pair?.correct ?? 0) + (pair?.wrong ?? 0) > max;
 
@@ -232,20 +265,25 @@ function ExamForm({
     if (!entered.length) return setError("En az bir testin sonucunu gir.");
     if (!day || day > today) return setError("Deneme tarihi ileri bir gün olamaz.");
     const invalid = entered.find((def) =>
-      detailed && def.parts
-        ? def.parts.some((part) => tooMany(values[`${def.key}.${part.key}`], part.max))
+      hasParts(def)
+        ? def.parts!.some((part) => tooMany(values[`${def.key}.${part.key}`], part.max))
         : tooMany(pairOf(def), def.max),
     );
     if (invalid) return setError(`${invalid.name}: doğru ve yanlış toplamı soru sayısını aşıyor.`);
     const count = data.exams.filter((item) => item.exam === exam).length + (initial ? 0 : 1);
+    const weakTopics = weak.filter((id) => defs.some((def) => def.subjectIds.includes(getTopic(id)?.subjectId ?? "")));
+    const added = weakTopics.filter((id) => !initial?.weakTopics.includes(id));
+    const before = data.topics;
+    if (data.settings.autoReview) update((current) => reviewWeakTopics(current, added, day, today));
+    const moved = added.filter((id) => getData().topics[id] !== before[id]).length;
     update((current) => putItem(current, "exams", {
       id: initial?.id ?? newId(), name: name.trim() || `${exam} denemesi ${count}`, exam, day, difficulty, minutes,
       notes: notes.trim(), createdAt: initial?.createdAt ?? Date.now(),
-      weakTopics: weak.filter((id) => defs.some((def) => def.subjectIds.includes(getTopic(id)?.subjectId ?? ""))),
-      sections: entered.map((def): SectionScore => {
+      weakTopics,
+      sections: defs.filter((def) => entered.includes(def) || (whole && missing.includes(def))).map((def): SectionScore => {
         const pair = pairOf(def);
-        const parts = detailed && def.parts
-          ? Object.fromEntries(def.parts.flatMap((part) => {
+        const parts = hasParts(def)
+          ? Object.fromEntries(def.parts!.flatMap((part) => {
               const value = values[`${def.key}.${part.key}`];
               return filled(value) ? [[part.key, { correct: value.correct ?? 0, wrong: value.wrong ?? 0 }]] : [];
             }))
@@ -253,7 +291,9 @@ function ExamForm({
         return { key: def.key, correct: pair.correct ?? 0, wrong: pair.wrong ?? 0, ...(parts ? { parts } : {}) };
       }),
     }));
-    toast(initial ? "Deneme güncellendi" : `${formatNet(Math.round(total * 100) / 100)} net kaydedildi`);
+    toast(`${initial ? "Deneme güncellendi" : `${formatNet(Math.round(total * 100) / 100)} net kaydedildi`}${moved ? `, ${moved} konu yarının tekrarına eklendi` : ""}`);
+    // Süre denemeyle kaydedildi; sayaçta kalıp ikinci kez yazılmasın.
+    if (timed) setTimer(cleared);
     onClose(exam);
   };
 
@@ -264,14 +304,14 @@ function ExamForm({
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Deneme adı">{(props) => <Input {...props} className="bg-card" maxLength={100} placeholder="Örn. Türkiye geneli 4" value={name} onChange={(event) => setName(event.target.value)} />}</Field>
-        <Field label="Tarih">{(props) => <Input {...props} type="date" className="bg-card" max={today} value={day} onChange={(event) => setDay(event.target.value)} />}</Field>
+        <Field label="Tarih">{(props) => <DayInput {...props} className="bg-card" max={today} value={day} onChange={setDay} />}</Field>
       </div>
 
       <div>
         <div className="mb-2 flex min-h-9 items-center justify-between gap-3 px-0.5">
           <p className="t-headline">Sonuçlar</p>
           {defs.some((def) => def.parts) && (
-            <span className="t-foot flex items-center gap-2.5 text-ink-2">Ders ders gir<Switch label="Ders ders gir" checked={detailed} onChange={setDetailed} /></span>
+            <span className="t-foot flex items-center gap-2.5 text-ink-2">Ders ders gir<Switch label="Ders ders gir" checked={detailed} onChange={toggleDetailed} /></span>
           )}
         </div>
         <div className="rows rounded-card bg-card">
@@ -291,17 +331,23 @@ function ExamForm({
             );
           })}
         </div>
-        <p className="t-foot mt-2 px-1 text-ink-2">Boş bıraktığın testler sayılmaz; tek testlik sonuç branş denemesi olarak kaydedilir.</p>
+        {partial ? (
+          <div className="mt-3 rounded-card bg-card">
+            <SettingRow title="Genel deneme" detail={whole ? `${missing.map((def) => def.short).join(", ")} 0 net sayılır.` : "Yalnızca girdiğin testler, branş denemesi olarak kaydedilir."}>
+              <Switch label="Genel deneme" checked={whole} onChange={setFill} />
+            </SettingRow>
+          </div>
+        ) : <p className="t-foot mt-2 px-1 text-ink-2">Tek test girersen branş denemesi olarak kaydedilir.</p>}
       </div>
 
-      <WeakPicker defs={defs} value={weak} onChange={setWeak} />
+      <WeakPicker defs={defs} value={weak} onChange={setWeak} toReview={data.settings.autoReview} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <p className="t-foot mb-1.5 px-0.5 font-medium text-ink-2">Zorluk</p>
           <Segmented label="Zorluk" value={difficulty} onChange={setDifficulty} options={DIFFICULTY} />
         </div>
-        <Field label="Süre (dakika)">{(props) => <NumberInput {...props} className="bg-card" max={600} placeholder={String(EXAM_MINUTES[exam])} value={minutes} onChange={(value) => setMinutes(value || null)} />}</Field>
+        <Field label="Süre (dakika)" hint={timed ? "Sayaçtan geldi, günün çalışma süresine eklenir." : "Günün çalışma süresine eklenir. Denemeyi çalışma olarak da kaydettiysen boş bırak, iki kez sayılır."}>{(props) => <NumberInput {...props} className="bg-card" max={600} placeholder={String(EXAM_MINUTES[exam])} value={minutes} onChange={(value) => setMinutes(value || null)} />}</Field>
       </div>
       <Field label="Notlar">{(props) => <Textarea {...props} className="bg-card" maxLength={2000} placeholder="Süreyi nasıl kullandın, nerede hata yaptın?" value={notes} onChange={(event) => setNotes(event.target.value)} />}</Field>
       {error && <p role="alert" className="t-sub font-medium text-bad">{error}</p>}
@@ -323,7 +369,7 @@ function ScoreLine({
   bad: boolean;
   sub?: boolean;
 }) {
-  const input = "h-10 w-15 px-1 text-center";
+  const input = "w-15 px-1 text-center";
   return (
     <div className={cn("flex min-h-12 items-center gap-2", sub && "pl-3")}>
       <div className="min-w-0 flex-1">
@@ -341,7 +387,7 @@ function ScoreLine({
   );
 }
 
-function WeakPicker({ defs, value, onChange }: { defs: SectionDef[]; value: string[]; onChange: (ids: string[]) => void }) {
+function WeakPicker({ defs, value, onChange, toReview }: { defs: SectionDef[]; value: string[]; onChange: (ids: string[]) => void; toReview: boolean }) {
   const subjects = defs.flatMap((def) => def.subjectIds).map((id) => getSubject(id)!);
   const [open, setOpen] = useState("");
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
@@ -349,7 +395,7 @@ function WeakPicker({ defs, value, onChange }: { defs: SectionDef[]; value: stri
   return (
     <div>
       <p className="t-headline px-0.5">Eksik çıkan konular</p>
-      <p className="t-foot mb-2.5 px-0.5 text-ink-2">Yanlış veya boş bıraktığın konuları seç; Analiz sayfası en sık tekrarlananları gösterir.</p>
+      <p className="t-foot mb-2.5 px-0.5 text-ink-2">Yanlış veya boş bıraktığın konuları seç. {toReview && "Denemeden önce bitirdiklerin yarın tekrara gelir. "}Sık çıkanları Analiz gösterir.</p>
       <div className="flex flex-wrap gap-2">
         {subjects.map((subject) => {
           const count = value.filter((id) => getTopic(id)?.subjectId === subject.id).length;

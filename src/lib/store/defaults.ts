@@ -39,7 +39,9 @@ export function emptyData(): AppData {
     planPreference: {
       strategy: "balanced",
       days: 7,
-      pace: 1,
+      weekendMinutes: null,
+      routines: ["paragraf", "problem"],
+      pace: 2,
       withExams: true,
       restDays: [],
       modes: {},
@@ -49,6 +51,7 @@ export function emptyData(): AppData {
     sessions: [],
     questions: [],
     mistakes: [],
+    books: [],
     todos: [],
     notes: "",
     lastBackup: null,

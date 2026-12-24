@@ -2,7 +2,7 @@
 
 import { Camera, Check, CircleX, ImageOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SubjectMark, SubjectSelect, subjectName, TopicSelect } from "@/components/shared/subject";
+import { startSubject, SubjectMark, SubjectSelect, subjectName, TopicSelect } from "@/components/shared/subject";
 import { useOpenParam } from "@/components/shared/use-param";
 import { Page } from "@/components/shell/page";
 import { Button, IconButton } from "@/components/ui/button";
@@ -14,8 +14,9 @@ import { answerMistake, putItem } from "@/lib/actions";
 import { addDays, relativeDay } from "@/lib/dates";
 import { newId, removeWithUndo, update, useData, useToday } from "@/lib/store";
 import { getImage, putImage, shrinkImage } from "@/lib/store/images";
+import { fetchImage, imageChanged } from "@/lib/sync/engine";
 import type { Mistake, MistakeReason } from "@/lib/store/types";
-import { getTopic, subjectsForTrack } from "@/lib/yks/curriculum";
+import { getTopic } from "@/lib/yks/curriculum";
 
 export const REASONS: Array<{ value: MistakeReason; label: string }> = [
   { value: "bilgi", label: "Bilgi eksiği" }, { value: "dikkat", label: "Dikkatsizlik" },
@@ -33,7 +34,8 @@ function useImage(id: string | null, version = 0) {
     if (!id) return;
     let alive = true;
     let created: string | undefined;
-    getImage(id).then((blob) => {
+    // Başka cihazda eklenen fotoğraf, ilk görüldüğünde hesaptan gelir.
+    getImage(id).then((blob) => blob ?? fetchImage(id)).then((blob) => {
       if (!alive || !blob) return;
       created = URL.createObjectURL(blob);
       setUrl(created);
@@ -54,12 +56,14 @@ export function MistakesPage() {
   const [editing, setEditing] = useState<Mistake | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("due");
-  const [subjectId, setSubjectId] = useState("");
+  const [picked, setSubjectId] = useState("");
 
   const all = data.mistakes;
   const open = all.filter((item) => !item.solved);
   const due = open.filter((item) => item.next <= today);
   const used = useMemo(() => [...new Set(all.map((item) => item.subjectId))], [all]);
+  // Süzülen dersin son sorusu silinince liste boş kalmasın.
+  const subjectId = used.includes(picked) ? picked : "";
   const list = (filter === "due" ? due : filter === "open" ? open : all.filter((item) => item.solved))
     .filter((item) => !subjectId || item.subjectId === subjectId)
     .sort((a, b) => a.next.localeCompare(b.next) || b.createdAt - a.createdAt);
@@ -182,7 +186,7 @@ function MistakeForm({ initial, onClose }: { initial: Mistake | null; onClose: (
   const data = useData();
   const today = useToday();
   const track = data.profile.track;
-  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? data.mistakes.at(-1)?.subjectId ?? subjectsForTrack(track)[0].id);
+  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? startSubject(track, data.mistakes.at(-1)?.subjectId));
   const [topicId, setTopicId] = useState(initial?.topicId ?? "");
   const [reason, setReason] = useState<MistakeReason>(initial?.reason ?? "bilgi");
   const [source, setSource] = useState(initial?.source ?? "");
@@ -217,7 +221,10 @@ function MistakeForm({ initial, onClose }: { initial: Mistake | null; onClose: (
     const id = initial?.id ?? newId();
     setBusy(true);
     try {
-      if (photo) await putImage(id, photo.blob);
+      if (photo) {
+        await putImage(id, photo.blob);
+        imageChanged(id);
+      }
     } catch {
       setBusy(false);
       return setError("Fotoğraf kaydedilemedi. Tarayıcının depolama alanı dolmuş olabilir.");

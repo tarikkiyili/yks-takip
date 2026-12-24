@@ -1,30 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { LayoutGrid } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useAccount } from "@/components/account/context";
+import { AccountButton } from "@/components/account/status";
 import { Sheet } from "@/components/ui/sheet";
 import { diffDays } from "@/lib/dates";
 import { formatClock } from "@/lib/format";
 import { useData, useReady, useToday } from "@/lib/store";
-import { elapsedMs, phaseMs, useNow, useTimer } from "@/lib/timer";
+import { shownMs, useNow, useTimer, type TimerState } from "@/lib/timer";
 import { cn } from "@/lib/utils";
-import { isActive, NAV_GROUPS, TAB_ITEMS } from "./nav";
-
-function usePath() {
-  return usePathname().replace(/\/$/, "") || "/";
-}
+import { BrandMark } from "./brand";
+import { allPages, navItems, navState, SETTINGS, TAB_ITEMS, type NavPage } from "./nav";
+import { ThemeSwitch, ThemeToggle } from "./theme";
+import { usePath } from "./use-path";
 
 /** Çalışan sayacın kısa göstergesi; başka sayfadayken de görünür. */
 function TimerDot({ className }: { className?: string }) {
   const timer = useTimer();
-  const running = timer.startedAt !== null;
-  const now = useNow(running);
+  return timer.startedAt !== null && <TimerClock timer={timer} className={className} />;
+}
+
+function TimerClock({ timer, className }: { timer: TimerState; className?: string }) {
+  const now = useNow(true);
   const { settings } = useData();
-  if (!running) return null;
-  const elapsed = elapsedMs(timer, now);
-  const ms = timer.mode === "pomodoro" ? phaseMs(timer.phase, settings) - elapsed : elapsed;
+  const ms = shownMs(timer, settings, now);
   return (
     <span className={cn("t-cap num rounded-full bg-accent px-1.5 font-semibold text-on-accent", className)}>
       {formatClock(Math.ceil(ms / 1000))}
@@ -32,132 +33,137 @@ function TimerDot({ className }: { className?: string }) {
   );
 }
 
+/** Yalnızca yer bolken ve sayfanın kendisi söylemiyorken görünür. */
 function Countdown() {
   const ready = useReady();
   const today = useToday();
   const { profile } = useData();
   const days = diffDays(today, profile.examDay);
-  if (!ready || days < 0) return null;
+  if (!ready || days <= 0) return null;
   return (
-    <div className="mx-3 mb-3 hidden rounded-2xl bg-fill px-4 py-3 lg:block">
+    <div className="mb-2 hidden rounded-2xl bg-fill px-4 py-3 wide:tall:block">
       <p className="t-title num">{days} gün</p>
       <p className="t-foot text-ink-2">TYT sınavına kaldı</p>
     </div>
   );
 }
 
-/** Tablette ikon şeridi, bilgisayarda geniş kenar çubuğu. */
+const itemClass =
+  "press relative flex w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 wide:flex-row wide:justify-start wide:gap-3 wide:px-3";
+const idleClass = "text-ink-2 hover:bg-fill hover:text-ink";
+
+function SideLink({ href, label, icon: Icon, current, className, children }: NavPage & {
+  current: "page" | "true" | undefined;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Link href={href} aria-current={current} className={cn(itemClass, current ? "bg-accent-soft text-accent-ink" : idleClass, className)}>
+      <Icon className="size-5 shrink-0" strokeWidth={current ? 2.3 : 1.9} aria-hidden />
+      <span className="text-[0.6875rem] font-medium leading-tight wide:text-[0.9375rem]">{label}</span>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Tablette ikon şeridi, bilgisayarda geniş kenar çubuğu. Satırlar pencerenin
+ * yüksekliğine göre sıkışır; hiçbir öğe kaydırınca bulunacak yerde kalmaz.
+ */
 export function Sidebar() {
   const path = usePath();
+  const { enabled } = useAccount();
   return (
     <nav
       aria-label="Ana gezinme"
-      className="no-print no-scrollbar fixed inset-y-0 left-0 z-30 hidden w-20 flex-col overflow-y-auto pt-4 sm:flex lg:w-64 lg:pt-6"
+      className="no-print fixed inset-y-0 left-0 z-30 hidden w-20 flex-col overflow-y-auto px-2 py-2 rail:flex wide:w-64 wide:px-3 tall:py-4"
     >
-      <Link href="/" className="mb-3 flex items-center justify-center gap-3 px-3 lg:justify-start lg:px-6">
-        <span className="grid size-9 place-items-center rounded-[0.7rem] bg-accent text-on-accent">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m5 12.5 4.5 4.5L19 7" />
-          </svg>
-        </span>
-        <span className="t-headline hidden lg:block">YKS Takip</span>
-        <span className="sr-only lg:hidden">YKS Takip</span>
+      <Link href="/" className="mb-3 hidden shrink-0 items-center justify-center gap-3 rounded-xl px-2 py-1 tall:flex wide:justify-start">
+        <BrandMark />
+        <span className="t-headline hidden wide:block">YKS Takip</span>
+        <span className="sr-only wide:hidden">YKS Takip</span>
       </Link>
-      <div className="flex flex-1 flex-col gap-3 px-2 pb-3 lg:px-3">
-        {NAV_GROUPS.map((group, index) => (
-          <div key={index} className={cn(index === NAV_GROUPS.length - 1 && "mt-auto")}>
-            {group.label && <p className="t-foot hidden px-3 pb-1 pt-2 font-medium text-ink-3 lg:block">{group.label}</p>}
-            <ul className="flex flex-col gap-0.5">
-              {group.items.map(({ href, label, icon: Icon }) => {
-                const active = isActive(path, href);
-                return (
-                  <li key={href}>
-                    <Link
-                      href={href} aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 lg:min-h-10 lg:flex-row lg:justify-start lg:gap-3 lg:px-3",
-                        active ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-fill hover:text-ink",
-                      )}
-                    >
-                      <Icon className="size-5 lg:size-[1.125rem]" strokeWidth={active ? 2.3 : 1.9} aria-hidden />
-                      <span className="text-[0.6875rem] font-medium leading-tight lg:text-[0.9375rem]">{label}</span>
-                      {href === "/calisma-gunlugu" && <TimerDot className="absolute right-0 top-0 lg:static lg:ml-auto" />}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+      <ul className="flex flex-1 flex-col tall:gap-0.5">
+        {navItems(enabled).map((item) => (
+          <li key={item.href} className="flex max-h-13 min-h-[32px] flex-1 touch:min-h-[44px] wide:max-h-11">
+            <SideLink {...item} current={navState(path, item)}>
+              {item.href === "/calisma-gunlugu" && <TimerDot className="absolute inset-x-0 top-[calc(50%-1.25rem)] mx-auto grid h-5.5 w-fit place-items-center wide:static wide:mx-0 wide:ml-auto" />}
+            </SideLink>
+          </li>
         ))}
+      </ul>
+      <div className="flex shrink-0 flex-col gap-1 pt-2">
+        {path !== "/" && <Countdown />}
+        <SideLink {...SETTINGS} current={navState(path, SETTINGS)} className="min-h-[36px] touch:min-h-[44px] tall:min-h-11" />
+        <ThemeSwitch className="hidden wide:grid" />
+        <ThemeToggle labelled className={cn("min-h-[36px] touch:min-h-[44px] tall:min-h-12 wide:hidden", idleClass)} />
+        <AccountButton />
       </div>
-      <Countdown />
     </nav>
   );
 }
 
 export function TabBar() {
   const path = usePath();
+  const { enabled } = useAccount();
   const [open, setOpen] = useState(false);
-  const inTabs = TAB_ITEMS.some((item) => isActive(path, item.href));
-  const itemClass = (active: boolean) =>
+  const inTabs = TAB_ITEMS.some((item) => navState(path, item));
+  const tabClass = (active: boolean) =>
     cn(
-      "relative flex h-13.5 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium active:opacity-50",
+      "relative flex h-13.5 min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium active:opacity-50",
       active ? "text-accent-ink" : "text-ink-2",
     );
   return (
     <>
       <nav
         aria-label="Alt gezinme"
-        className="no-print glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] shadow-[0_-0.5px_0_var(--line)] sm:hidden"
+        className="no-print glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] shadow-[0_-0.5px_0_var(--line)] rail:hidden"
       >
-        {TAB_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(path, href);
+        {TAB_ITEMS.map((item) => {
+          const { href, label, icon: Icon } = item;
+          const current = navState(path, item);
           return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined} className={itemClass(active)}>
-              <Icon className="size-6" strokeWidth={active ? 2.3 : 1.8} aria-hidden />
+            <Link key={href} href={href} aria-current={current} className={tabClass(!!current)}>
+              <Icon className="size-6" strokeWidth={current ? 2.3 : 1.8} aria-hidden />
               {label}
               {href === "/calisma-gunlugu" && <TimerDot className="absolute top-0.5 ml-9" />}
             </Link>
           );
         })}
-        <button type="button" className={itemClass(!inTabs)} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <button type="button" className={tabClass(!inTabs)} aria-haspopup="dialog" onClick={() => setOpen(true)}>
           <LayoutGrid className="size-6" strokeWidth={inTabs ? 1.8 : 2.3} aria-hidden />
           Tümü
         </button>
       </nav>
       <Sheet open={open} onClose={() => setOpen(false)} title="Tüm sayfalar">
-        <div className="flex flex-col gap-5">
-          {NAV_GROUPS.filter((group) => group.label).map((group) => (
+        <div className="flex flex-col gap-4">
+          <ThemeSwitch />
+          {allPages(enabled).map((group) => (
             <div key={group.label}>
-              <p className="t-foot mb-2 px-1 font-medium text-ink-2">{group.label}</p>
+              <p className="t-foot mb-1.5 px-1 font-medium text-ink-2">{group.label}</p>
               <ul className="grid grid-cols-3 gap-2">
-                {group.items.map((item) => <MenuTile key={item.href} {...item} active={isActive(path, item.href)} onPick={() => setOpen(false)} />)}
+                {group.pages.map((item) => <MenuTile key={item.href} {...item} active={path === item.href} onPick={() => setOpen(false)} />)}
               </ul>
             </div>
           ))}
-          <Link href="/ayarlar" onClick={() => setOpen(false)} className="press t-sub flex min-h-12 items-center justify-center rounded-2xl bg-card font-medium">
-            Ayarlar
-          </Link>
         </div>
       </Sheet>
     </>
   );
 }
 
-function MenuTile({
-  href, label, icon: Icon, active, onPick,
-}: (typeof TAB_ITEMS)[number] & { active: boolean; onPick: () => void }) {
+function MenuTile({ href, label, icon: Icon, active, onPick }: NavPage & { active: boolean; onPick: () => void }) {
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         href={href} onClick={onPick} aria-current={active ? "page" : undefined}
         className={cn(
-          "press flex h-21 flex-col items-center justify-center gap-1.5 rounded-2xl",
+          "press flex h-18 flex-col items-center justify-center gap-1 rounded-2xl",
           active ? "bg-accent-soft text-accent-ink" : "bg-card",
         )}
       >
         <Icon className="size-6" strokeWidth={1.9} aria-hidden />
-        <span className="t-foot font-medium">{label}</span>
+        <span className="t-foot max-w-full truncate px-1 font-medium">{label}</span>
       </Link>
     </li>
   );

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { newId, removeItem, restoreItem } from "@/lib/actions";
 import { toDay, type DayKey } from "@/lib/dates";
+import { mergeData } from "@/lib/sync/merge";
 import { THEME_KEY, themeSnapshot } from "@/lib/theme";
 import { emptyData } from "./defaults";
 import { normalize } from "./normalize";
@@ -13,9 +14,12 @@ const BROKEN_KEY = "yks-takip:bozuk-veri";
 const SAVE_DELAY = 250;
 
 let data: AppData = emptyData();
+/** Depoya son yazılan veya depodan son okunan hâl */
+let saved = data;
 let loaded = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+const changeListeners = new Set<() => void>();
 const errorListeners = new Set<(message: string) => void>();
 
 const emit = () => listeners.forEach((listener) => listener());
@@ -46,6 +50,7 @@ export function flush() {
   saveTimer = undefined;
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    saved = data;
   } catch {
     errorListeners.forEach((listener) =>
       listener("Tarayıcının depolama alanı doldu. Ayarlar'dan yedek alıp eski kayıtları sil."),
@@ -56,14 +61,19 @@ export function flush() {
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
-  data = read();
+  data = saved = read();
   applyTheme();
   window.addEventListener("storage", (event) => {
     if (event.key !== DATA_KEY) return;
-    // Başka sekmedeki değişiklik kazanır; buradaki bekleyen yazma iptal edilir.
-    clearTimeout(saveTimer);
-    saveTimer = undefined;
-    data = read();
+    const theirs = read();
+    if (saveTimer === undefined) {
+      data = saved = theirs;
+    } else {
+      // Burada henüz yazılmamış bir değişiklik var; öteki sekmeninkiyle birleştirilir.
+      data = mergeData(saved, data, theirs);
+      saved = theirs;
+      flush();
+    }
     applyTheme();
     emit();
   });
@@ -93,8 +103,17 @@ export function update(change: (current: AppData) => AppData) {
   data = next;
   applyTheme();
   emit();
+  changeListeners.forEach((listener) => listener());
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, SAVE_DELAY);
+}
+
+/** Bu sekmede yapılan her değişiklikten sonra çağrılır. */
+export function onChange(listener: () => void) {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
 }
 
 export function onStorageError(listener: (message: string) => void) {

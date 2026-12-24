@@ -9,8 +9,9 @@ import { Card, Empty, Section, Stat, StatGrid } from "@/components/ui/surface";
 import { toast } from "@/components/ui/toast";
 import { reviewTopic } from "@/lib/actions";
 import { addDays, diffDays, relativeDay } from "@/lib/dates";
-import { REVIEW_STEPS, reviewQueue, spreadReviews, type Recall, type ReviewItem } from "@/lib/review";
+import { REVIEW_STEPS, reviewQueue, reviewsPerDay, spreadReviews, unplannedReviews, type Recall, type ReviewItem } from "@/lib/review";
 import { getData, update, useData, useToday } from "@/lib/store";
+import { subjectsForTrack } from "@/lib/yks/curriculum";
 
 export function ReviewPage() {
   const data = useData();
@@ -19,9 +20,9 @@ export function ReviewPage() {
   const due = queue.filter((item) => item.review.next <= today);
   const later = queue.filter((item) => item.review.next > today);
   const upcoming = later.filter((item) => item.review.next <= addDays(today, 14));
-  const states = Object.values(data.topics);
-  const without = states.filter((state) => state.done && !state.review).length;
-  const settled = states.filter((state) => state.review && !state.review.next).length;
+  const without = unplannedReviews(data);
+  const settled = subjectsForTrack(data.profile.track).flatMap((subject) => subject.topics)
+    .filter((topic) => data.topics[topic.id]?.review?.next === null).length;
   const byDay = new Map<string, ReviewItem[]>();
   for (const item of upcoming) byDay.set(item.review.next, [...(byDay.get(item.review.next) ?? []), item]);
 
@@ -31,7 +32,7 @@ export function ReviewPage() {
         <StatGrid className="grid-cols-3">
           <Stat label="Bugün" value={due.length} />
           <Stat label="Önümüzdeki 7 gün" value={later.filter((item) => item.review.next <= addDays(today, 7)).length} />
-          <Stat label="Kalıcı oldu" value={settled} />
+          <Stat label="Tamamlanan" value={settled} />
         </StatGrid>
 
         <Section title="Sırası gelenler" detail="Önce konuyu aklından anlat, sonra ne kadar hatırladığını seç.">
@@ -43,7 +44,7 @@ export function ReviewPage() {
                 icon={CheckCircle2} title={queue.length ? "Hepsi tamam" : "Tekrar sıran boş"}
                 detail={queue.length
                   ? `Sıradaki tekrar: ${relativeDay(later[0].review.next, today).toLocaleLowerCase("tr-TR")}.`
-                  : `Bitirdiğin her konu ${REVIEW_STEPS.join(", ")} gün aralıklarla buraya gelir.`}
+                  : `Bitirdiğin her konu ${REVIEW_STEPS.join(", ")} gün aralıklarla buraya gelir. Sınav yaklaştıkça aralıklar kısalır.`}
                 action={!queue.length && <LinkButton href="/dersler" variant="tinted">Biten konuları işaretle</LinkButton>}
               />
             )}
@@ -55,7 +56,7 @@ export function ReviewPage() {
             <RefreshCw className="size-6 text-accent-ink" aria-hidden />
             <div className="min-w-0 flex-1 basis-60">
               <p className="t-headline">{without} biten konunun tekrar planı yok</p>
-              <p className="t-foot text-ink-2">Günde 5 konu olacak şekilde önündeki günlere yayılır.</p>
+              <p className="t-foot text-ink-2">Günde {reviewsPerDay(data, today)} konu olacak şekilde önündeki günlere yayılır.</p>
             </div>
             <Button variant="tinted" onClick={() => update((current) => spreadReviews(current, today))}>Sıraya ekle</Button>
           </Card>
@@ -92,7 +93,7 @@ function DueRow({ item }: { item: ReviewItem }) {
     update((data) => reviewTopic(data, item.topicId, recall, today));
     const next = getData().topics[item.topicId].review?.next;
     toast(
-      next ? `Yeniden: ${relativeDay(next, today).toLocaleLowerCase("tr-TR")}` : "Bu konu artık kalıcı",
+      next ? `Yeniden: ${relativeDay(next, today).toLocaleLowerCase("tr-TR")}` : "Bu konunun tekrarları bitti",
       () => update((data) => ({ ...data, topics: { ...data.topics, [item.topicId]: before } })),
     );
   };

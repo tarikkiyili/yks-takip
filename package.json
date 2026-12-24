@@ -5,15 +5,20 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/build-sw.mjs",
-    "start": "node scripts/serve.mjs",
+    "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:statik": "node scripts/build-statik.mjs",
+    "start:statik": "node scripts/serve.mjs",
+    "db:kur": "tsx --env-file=.env.local scripts/db-kur.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
+    "@clerk/localizations": "^4.30.0",
+    "@clerk/nextjs": "^7.15.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.33.0",
     "next": "16.3.1",
@@ -23,6 +28,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^8.0.0",
@@ -44,5 +50,5 @@
     "vitest": "^5.1.2"
   },
   "license": "MIT",
-  "description": "YKS adayları için sunucusuz, çevrimdışı çalışan çalışma takip uygulaması"
+  "description": "YKS adayları için çevrimdışı çalışan, hesaplı çalışma takip uygulaması"
 }

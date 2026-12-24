@@ -11,7 +11,7 @@ export const planItem = (change: Partial<PlanItem> = {}): PlanItem => ({
 });
 
 export const plan = (items: PlanItem[], change: Partial<Plan> = {}): Plan => ({
-  id: "p1", name: "Program", strategy: "balanced", dailyMinutes: 120, days: 7, start: TODAY, active: true, createdAt: 1, items, ...change,
+  id: "p1", name: "Program", strategy: "balanced", dailyMinutes: 120, weekendMinutes: 120, restDays: [], days: 7, start: TODAY, active: true, createdAt: 1, items, ...change,
 });
 
 export const tytExam = (id: string, day: string, correct: [number, number, number, number], wrong = 0): PracticeExam => ({

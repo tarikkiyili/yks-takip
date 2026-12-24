@@ -4,15 +4,15 @@ import { Check, Download, RotateCcw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Page } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { NumberInput, Segmented, SettingRow, Switch } from "@/components/ui/fields";
+import { DiplomaInput, NetInput, NumberInput, Segmented, SettingRow, Switch } from "@/components/ui/fields";
 import { Bar, Card, Section } from "@/components/ui/surface";
 import { toast } from "@/components/ui/toast";
 import { recentNets } from "@/lib/exams";
 import { formatInt, formatNet, formatRank, formatScore } from "@/lib/format";
 import { update, useData } from "@/lib/store";
 import { examsForTrack, type Track } from "@/lib/yks/curriculum";
-import { estimate, FORMULAS, netImpact, RANK_LIMITS, SCORE_LABEL, scoreForRank, TRACK_SCORE, type Nets, type ScoreType } from "@/lib/yks/score";
-import { netOf, sectionsFor, type SectionDef } from "@/lib/yks/sections";
+import { estimate, FORMULAS, netImpact, RANK_LIMITS, rankRange, SCORE_LABEL, scoreForRank, TRACK_SCORE, type Nets, type ScoreType } from "@/lib/yks/score";
+import { answersFor, nearestNet, netOf, possibleNets, sectionsFor, type SectionDef } from "@/lib/yks/sections";
 import { cn } from "@/lib/utils";
 
 type Source = "recent" | "goal" | "custom";
@@ -34,6 +34,12 @@ export function RankingPage() {
   const main = type === "TYT" ? tyt : estimate(type, nets, profile.diploma, profile.placedLastYear);
 
   const setNet = (key: string, value: number) => setNets((current) => ({ ...current, [key]: value }));
+  // Net sürgüyle değiştiyse eski doğru ve yanlışlar değil, o neti veren sayılar görünür.
+  const pairOf = (key: string): Pair => {
+    const [net, pair] = [nets[key] ?? 0, pairs[key]];
+    if (pair && netOf(pair.correct ?? 0, pair.wrong ?? 0) === net) return pair;
+    return net ? answersFor(net) : { correct: null, wrong: null };
+  };
   const load = (source: Exclude<Source, "custom">) => {
     setNets(source === "recent" ? recent : goals.nets);
     setPairs({});
@@ -72,12 +78,13 @@ export function RankingPage() {
                       <NetSlider key={def.key} def={def} value={nets[def.key] ?? 0} onChange={(value) => setNet(def.key, value)} />
                     ) : (
                       <AnswerRow
-                        key={def.key} def={def} pair={pairs[def.key] ?? { correct: null, wrong: null }} net={nets[def.key] ?? 0}
+                        key={def.key} def={def} pair={pairOf(def.key)} net={nets[def.key] ?? 0}
                         onChange={(pair) => {
                           const correct = pair.correct ?? 0;
-                          const wrong = Math.min(pair.wrong ?? 0, def.max - correct);
-                          setPairs((current) => ({ ...current, [def.key]: { ...pair, wrong: pair.wrong === null ? null : wrong } }));
-                          setNet(def.key, Math.max(0, netOf(correct, wrong)));
+                          // Doğru artınca boş kalan sorudan fazla yanlış olamaz.
+                          const wrong = pair.wrong === null ? null : Math.min(pair.wrong, def.max - correct);
+                          setPairs((current) => ({ ...current, [def.key]: { ...pair, wrong } }));
+                          setNet(def.key, netOf(correct, wrong ?? 0));
                         }}
                       />
                     ))}
@@ -90,12 +97,9 @@ export function RankingPage() {
           <Section title="Diploma" className="max-lg:order-4">
             <Card className="rows">
               <SettingRow title="Diploma notu" detail="100 üzerinden. Puana en çok 60 ekler.">
-                <NumberInput
-                  aria-label="Diploma notu" className="w-24 text-center" min={50} max={100} decimals={2} placeholder="Yok" value={profile.diploma}
-                  onChange={(diploma) => update((current) => ({ ...current, profile: { ...current.profile, diploma: diploma || null } }))}
-                />
+                <DiplomaInput value={profile.diploma} onChange={(diploma) => update((current) => ({ ...current, profile: { ...current.profile, diploma } }))} />
               </SettingRow>
-              <SettingRow title="Geçen yıl bir programa yerleştim" detail="Diploma katkısı yarıya iner.">
+              <SettingRow title="Geçen yıl bir programa yerleştim" detail="Kayıt yaptırmasan da diploma katkısı yarıya iner. Özel yetenekle kayıt olan da sayılır.">
                 <Switch label="Geçen yıl bir programa yerleştim" checked={profile.placedLastYear} onChange={(placedLastYear) => update((current) => ({ ...current, profile: { ...current.profile, placedLastYear } }))} />
               </SettingRow>
             </Card>
@@ -110,7 +114,7 @@ export function RankingPage() {
                 <>
                   <p className="num mt-1 text-[clamp(2.75rem,9vw,3.75rem)] font-bold leading-none tracking-[-0.045em]">{formatRank(main.rank)}</p>
                   <p className="t-foot mt-2 text-ink-2">
-                    2026 YKS dağılımına göre{main.rank2025 !== null && `. Aynı puan 2025'te yaklaşık ${formatRank(main.rank2025)} ederdi`}.
+                    Puanın 5 oynarsa <span className="num">{formatRank(rankRange(main)[0])}</span> ile <span className="num">{formatRank(rankRange(main)[1])}</span> arasında olursun. Hesap 2026 YKS dağılımına göre{main.rank2025 !== null && `; aynı puan 2025'te yaklaşık ${formatRank(main.rank2025)} ederdi`}.
                   </p>
                 </>
               ) : (
@@ -142,25 +146,32 @@ export function RankingPage() {
 }
 
 function NetSlider({ def, value, onChange }: { def: SectionDef; value: number; onChange: (value: number) => void }) {
+  // Sürgü yalnızca olası netlerde durur.
+  const steps = possibleNets(def.max);
+  const index = steps.indexOf(nearestNet(value, def.max));
   return (
     <div className="grid grid-cols-[1fr_4.75rem] items-center gap-x-4 py-1.5">
       <label htmlFor={`net-${def.key}`} className="t-sub">{def.name} <span className="t-foot text-ink-2">/ {def.max}</span></label>
-      <NumberInput aria-label={`${def.name} net`} className="row-span-2 h-11 px-1 text-center font-semibold" value={value} max={def.max} decimals={2} onChange={(next) => onChange(next ?? 0)} />
+      <NetInput aria-label={`${def.name} net`} className="row-span-2 h-11 px-1 text-center font-semibold" value={value} questions={def.max} onChange={(next) => onChange(next ?? 0)} />
       <input
-        id={`net-${def.key}`} type="range" className="slider" min={0} max={def.max} step={0.25} value={value}
-        aria-valuetext={`${formatNet(value)} net`} style={{ "--value": `${(value / def.max) * 100}%` } as React.CSSProperties}
-        onChange={(event) => onChange(Number(event.target.value))}
+        id={`net-${def.key}`} type="range" className="slider" min={0} max={steps.length - 1} step={1} value={index}
+        aria-valuetext={`${formatNet(value)} net`} style={{ "--value": `${(index / (steps.length - 1)) * 100}%` } as React.CSSProperties}
+        onChange={(event) => onChange(steps[Number(event.target.value)])}
       />
     </div>
   );
 }
 
 function AnswerRow({ def, pair, net, onChange }: { def: SectionDef; pair: Pair; net: number; onChange: (pair: Pair) => void }) {
+  const blank = def.max - (pair.correct ?? 0) - (pair.wrong ?? 0);
   return (
-    <div className="flex min-h-13 items-center gap-2">
-      <p className="t-sub min-w-0 flex-1 truncate">{def.name}</p>
-      <NumberInput aria-label={`${def.name} doğru`} placeholder="D" className="h-10 w-14 px-1 text-center" max={def.max} value={pair.correct} onChange={(correct) => onChange({ ...pair, correct })} />
-      <NumberInput aria-label={`${def.name} yanlış`} placeholder="Y" className="h-10 w-14 px-1 text-center" max={def.max} value={pair.wrong} onChange={(wrong) => onChange({ ...pair, wrong })} />
+    <div className="flex min-h-13 items-center gap-2 py-1">
+      <div className="min-w-0 flex-1">
+        <p className="t-sub truncate">{def.name}</p>
+        <p className="t-cap num text-ink-2">{def.max} soru, {blank} boş</p>
+      </div>
+      <NumberInput aria-label={`${def.name} doğru`} placeholder="D" className="w-14 px-1 text-center" max={def.max} value={pair.correct} onChange={(correct) => onChange({ ...pair, correct })} />
+      <NumberInput aria-label={`${def.name} yanlış`} placeholder="Y" className="w-14 px-1 text-center" max={def.max - (pair.correct ?? 0)} value={pair.wrong} onChange={(wrong) => onChange({ ...pair, wrong })} />
       <output className="t-headline num w-13 text-right">{formatNet(net)}</output>
     </div>
   );
@@ -230,7 +241,7 @@ function Limits({ type, rank }: { type: ScoreType; rank: number }) {
               <span className={cn("grid size-6 place-items-center rounded-full", ok ? "bg-good-soft text-good" : "bg-fill text-ink-2")}>
                 {ok ? <Check className="size-3.5" strokeWidth={3} aria-label="Karşılıyor" /> : <X className="size-3.5" strokeWidth={3} aria-label="Karşılamıyor" />}
               </span>
-              <p className="t-sub flex-1 font-medium">{item.name}</p>
+              <div className="min-w-0 flex-1"><p className="t-sub font-medium">{item.name}</p>{item.note && <p className="t-foot text-ink-2">{item.note}</p>}</div>
               <p className="t-sub num text-ink-2">ilk {formatInt(item.rank)}</p>
             </div>
           );

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { playChime } from "@/lib/chime";
 import { getData, onStorageError } from "@/lib/store";
-import { getTimer, isPhaseOver, nextPhase, setTimer } from "@/lib/timer";
+import { endText, getTimer, isPhaseOver, nextPhase, setTimer } from "@/lib/timer";
 import { BASE_PATH } from "@/lib/base-path";
 
 /** Sayfalardan bağımsız çalışan işler: sayaç bitişi, çevrimdışı destek, temizlik. */
@@ -14,9 +14,8 @@ export function Runtime() {
       const { settings } = getData();
       const timer = getTimer();
       if (!isPhaseOver(timer, settings, Date.now())) return;
-      const wasFocus = timer.phase === "focus";
+      const text = endText(timer);
       setTimer((state) => nextPhase(state, settings, Date.now()));
-      const text = wasFocus ? "Odak bitti. Mola zamanı." : "Mola bitti. Yeniden başlayabilirsin.";
       toast(text);
       if (settings.sound) playChime();
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {

@@ -10,7 +10,7 @@ const VARIANTS = {
   danger: "bg-bad-soft text-bad",
 };
 const SIZES = {
-  sm: "min-h-9 px-3.5 t-foot touch:min-h-10",
+  sm: "min-h-9 px-3.5 t-foot touch:min-h-11",
   md: "min-h-11 px-4.5 t-sub",
   lg: "min-h-13 px-6 t-headline",
   icon: "size-9 touch:size-11",

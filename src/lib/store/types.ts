@@ -1,6 +1,6 @@
 import type { DayKey } from "@/lib/dates";
 import type { ExamType, Track } from "@/lib/yks/curriculum";
-import type { ScheduleStrategy, SubjectMode } from "@/lib/schedule";
+import type { RoutineKey, ScheduleStrategy, SubjectMode } from "@/lib/schedule";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type TextSize = "small" | "normal" | "large";
@@ -23,7 +23,8 @@ export interface TopicState {
 
 export interface PlanItem {
   id: string;
-  kind: "topic" | "exam";
+  /** routine: her gün yinelenen paragraf ve problem çalışması veya bitmiş bir konunun tekrarı */
+  kind: "topic" | "exam" | "routine";
   topicId: string | null;
   title: string;
   day: DayKey;
@@ -40,6 +41,8 @@ export interface Plan {
   name: string;
   strategy: ScheduleStrategy;
   dailyMinutes: number;
+  weekendMinutes: number;
+  restDays: number[];
   days: number;
   start: DayKey;
   active: boolean;
@@ -49,7 +52,11 @@ export interface Plan {
 
 export interface PlanPreference {
   strategy: ScheduleStrategy;
+  /** 0: sınava kadar */
   days: number;
+  /** null: hafta içiyle aynı */
+  weekendMinutes: number | null;
+  routines: RoutineKey[];
   pace: number;
   withExams: boolean;
   restDays: number[];
@@ -128,6 +135,20 @@ export interface Mistake {
   createdAt: number;
 }
 
+export type BookUnit = "test" | "sayfa" | "deneme" | "video";
+
+/** Soru bankası, konu kitabı, deneme seti veya video dizisi. */
+export interface Book {
+  id: string;
+  subjectId: string | null;
+  name: string;
+  unit: BookUnit;
+  total: number;
+  done: number;
+  last: DayKey | null;
+  createdAt: number;
+}
+
 export interface Todo {
   id: string;
   text: string;
@@ -178,6 +199,7 @@ export interface AppData {
   sessions: StudySession[];
   questions: QuestionLog[];
   mistakes: Mistake[];
+  books: Book[];
   todos: Todo[];
   notes: string;
   lastBackup: DayKey | null;
@@ -185,4 +207,4 @@ export interface AppData {
 
 /** AppData içindeki, kimlikli kayıt tutan listeler. */
 export type ListKey =
-  | "plans" | "calendar" | "exams" | "sessions" | "questions" | "mistakes" | "todos";
+  | "plans" | "calendar" | "exams" | "sessions" | "questions" | "mistakes" | "books" | "todos";

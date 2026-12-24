@@ -36,6 +36,12 @@ export function subjectName(id: string | null | undefined) {
   return subject ? `${subject.exam} ${subject.name}` : "Genel";
 }
 
+/** Yeni kayıtta seçili gelecek ders: son kullanılan, alan dışında kaldıysa ilk ders. */
+export function startSubject(track: Track, last: string | null | undefined) {
+  const subjects = subjectsForTrack(track);
+  return (subjects.find((subject) => subject.id === last) ?? subjects[0]).id;
+}
+
 function grouped(subjects: Subject[]) {
   return (["TYT", "AYT", "YDT"] as const)
     .map((exam) => ({ exam, items: subjects.filter((subject) => subject.exam === exam) }))

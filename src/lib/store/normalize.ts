@@ -1,7 +1,7 @@
-import { isDay } from "@/lib/dates";
+import { isDay, monthOf, weekStart } from "@/lib/dates";
 import { getSubject, getTopic, isTrack } from "@/lib/yks/curriculum";
-import { getSection } from "@/lib/yks/sections";
-import { STRATEGIES } from "@/lib/schedule";
+import { getSection, nearestNet } from "@/lib/yks/sections";
+import { MAX_PLAN_DAYS, ROUTINES, STRATEGIES } from "@/lib/schedule";
 import { emptyData } from "./defaults";
 import type { AppData } from "./types";
 
@@ -16,6 +16,8 @@ function num(value: unknown, min: number, max: number, fallback: number) {
     ? Math.min(max, Math.max(min, value))
     : fallback;
 }
+/** Tam sayı: soru, dakika ve sıra kesirli olamaz. */
+const whole = (value: unknown, min: number, max: number, fallback: number) => Math.round(num(value, min, max, fallback));
 const day = (value: unknown, fallback: string) => (isDay(value) ? value : fallback);
 const oneOf = <T extends string>(value: unknown, list: readonly T[], fallback: T): T =>
   list.includes(value as T) ? (value as T) : fallback;
@@ -33,6 +35,11 @@ function list<T>(value: unknown, map: (item: Json, id: string) => T | null): T[]
 }
 
 const topicRef = (value: unknown) => getTopic(text(value))?.id ?? null;
+/** Konu, kaydın dersine ait değilse bağlanmaz. */
+const topicOf = (value: unknown, subjectId: string) => {
+  const topic = getTopic(text(value));
+  return topic?.subjectId === subjectId ? topic.id : null;
+};
 
 export class InvalidDataError extends Error {}
 
@@ -65,7 +72,7 @@ export function normalize(input: unknown): AppData {
       mastery: typeof state.mastery === "number" ? num(Math.round(state.mastery), 1, 5, 1) : null,
       review: review && flag(state.done)
         ? {
-            stage: num(review.stage, 0, 20, 0),
+            stage: whole(review.stage, 0, 20, 0),
             next: isDay(review.next) ? review.next : null,
             last: isDay(review.last) ? review.last : null,
           }
@@ -76,13 +83,20 @@ export function normalize(input: unknown): AppData {
   const nets: Record<string, number> = {};
   for (const [key, value] of Object.entries(isObject(goals.nets) ? goals.nets : {})) {
     const section = getSection(key);
-    if (section && typeof value === "number") nets[key] = num(value, 0, section.max, 0);
+    if (section && typeof value === "number") nets[key] = nearestNet(num(value, 0, section.max, 0), section.max);
   }
 
   const modes: AppData["planPreference"]["modes"] = {};
   for (const [id, mode] of Object.entries(isObject(pref.modes) ? pref.modes : {})) {
     if (getSubject(id)) modes[id] = oneOf(mode, ["focus", "normal", "exclude"], "normal");
   }
+
+  const weekdays = (value: unknown) =>
+    Array.isArray(value)
+      ? value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < 7)
+      : null;
+  const restDays = weekdays(pref.restDays) ?? [];
+  let hasActive = false;
 
   return {
     version: 1,
@@ -110,7 +124,7 @@ export function normalize(input: unknown): AppData {
     goals: {
       university: text(goals.university, 120),
       department: text(goals.department, 120),
-      rank: typeof goals.rank === "number" ? num(Math.round(goals.rank), 1, 3_000_000, 1) : null,
+      rank: typeof goals.rank === "number" ? whole(goals.rank, 1, 3_000_000, 1) : null,
       nets,
       dailyMinutes: num(goals.dailyMinutes, 15, 960, base.goals.dailyMinutes),
       dailyQuestions: num(goals.dailyQuestions, 0, 2000, base.goals.dailyQuestions),
@@ -121,13 +135,16 @@ export function normalize(input: unknown): AppData {
       name: text(plan.name, 80) || "Çalışma programı",
       strategy: oneOf(plan.strategy, strategies, "balanced"),
       dailyMinutes: num(plan.dailyMinutes, 30, 960, 180),
-      days: num(plan.days, 1, 365, 7),
+      weekendMinutes: num(plan.weekendMinutes, 30, 960, num(plan.dailyMinutes, 30, 960, 180)),
+      restDays: weekdays(plan.restDays) ?? restDays,
+      days: whole(plan.days, 1, MAX_PLAN_DAYS, 7),
       start: day(plan.start, fallbackDay),
-      active: flag(plan.active),
+      // Aynı anda tek program etkindir.
+      active: flag(plan.active) && !hasActive && (hasActive = true),
       createdAt: num(plan.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
       items: list(plan.items, (item, itemId) => {
         if (!isDay(item.day)) return null;
-        const kind = item.kind === "exam" ? ("exam" as const) : ("topic" as const);
+        const kind = oneOf(item.kind, ["topic", "exam", "routine"] as const, "topic");
         const topicId = topicRef(item.topicId);
         if (kind === "topic" && !topicId) return null;
         return {
@@ -136,9 +153,9 @@ export function normalize(input: unknown): AppData {
           topicId,
           title: text(item.title),
           day: item.day,
-          minutes: num(item.minutes, 5, 480, 40),
-          part: num(item.part, 1, 50, 1),
-          parts: num(item.parts, 1, 50, 1),
+          minutes: whole(item.minutes, 5, 480, 40),
+          part: whole(item.part, 1, 50, 1),
+          parts: Math.max(whole(item.part, 1, 50, 1), whole(item.parts, 1, 50, 1)),
           done: flag(item.done),
           doneAt: isDay(item.doneAt) ? item.doneAt : null,
         };
@@ -146,26 +163,28 @@ export function normalize(input: unknown): AppData {
     })),
     planPreference: {
       strategy: oneOf(pref.strategy, strategies, "balanced"),
-      days: num(pref.days, 1, 90, 7),
-      pace: num(pref.pace, 1, 4, 1),
+      days: whole(pref.days, 0, 90, 7),
+      weekendMinutes: typeof pref.weekendMinutes === "number" ? num(pref.weekendMinutes, 30, 960, 180) : null,
+      routines: Array.isArray(pref.routines)
+        ? ROUTINES.map((item) => item.key).filter((key) => (pref.routines as unknown[]).includes(key))
+        : base.planPreference.routines,
+      pace: whole(pref.pace, 1, 3, base.planPreference.pace),
       withExams: flag(pref.withExams, true),
-      restDays: Array.isArray(pref.restDays)
-        ? pref.restDays.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < 7)
-        : [],
+      restDays,
       modes,
     },
-    calendar: list(input.calendar, (entry, id) =>
-      isDay(entry.day)
-        ? {
-            id,
-            scope: oneOf(entry.scope, ["DAY", "WEEK", "MONTH"], "DAY"),
-            day: entry.day,
-            topicId: topicRef(entry.topicId),
-            title: text(entry.title),
-            done: flag(entry.done),
-          }
-        : null,
-    ),
+    calendar: list(input.calendar, (entry, id) => {
+      if (!isDay(entry.day)) return null;
+      const scope = oneOf(entry.scope, ["DAY", "WEEK", "MONTH"] as const, "DAY");
+      return {
+        id, scope,
+        // Hafta pazartesiye, ay ayın birine bağlıdır; yoksa takvimde görünmez.
+        day: scope === "WEEK" ? weekStart(entry.day) : scope === "MONTH" ? `${monthOf(entry.day)}-01` : entry.day,
+        topicId: topicRef(entry.topicId),
+        title: text(entry.title),
+        done: flag(entry.done),
+      };
+    }),
     exams: list(input.exams, (exam, id) => {
       if (!isDay(exam.day)) return null;
       const type = oneOf(exam.exam, ["TYT", "AYT", "YDT"], "TYT");
@@ -175,21 +194,21 @@ export function normalize(input: unknown): AppData {
         const def = getSection(text(item.key));
         if (!def || def.exam !== type || seen.has(def.key)) return [];
         seen.add(def.key);
-        const correct = num(item.correct, 0, def.max, 0);
+        const correct = whole(item.correct, 0, def.max, 0);
         const parts: NonNullable<AppData["exams"][number]["sections"][number]["parts"]> = {};
         for (const part of def.parts ?? []) {
           const value = isObject(item.parts) ? item.parts[part.key] : null;
           if (!isObject(value)) continue;
-          const partCorrect = num(value.correct, 0, part.max, 0);
+          const partCorrect = whole(value.correct, 0, part.max, 0);
           parts[part.key] = {
             correct: partCorrect,
-            wrong: num(value.wrong, 0, part.max - partCorrect, 0),
+            wrong: whole(value.wrong, 0, part.max - partCorrect, 0),
           };
         }
         return [{
           key: def.key,
           correct,
-          wrong: num(item.wrong, 0, def.max - correct, 0),
+          wrong: whole(item.wrong, 0, def.max - correct, 0),
           ...(Object.keys(parts).length ? { parts } : {}),
         }];
       });
@@ -200,7 +219,7 @@ export function normalize(input: unknown): AppData {
         exam: type,
         day: exam.day,
         difficulty: oneOf(exam.difficulty, ["EASY", "MEDIUM", "HARD"], "MEDIUM"),
-        minutes: typeof exam.minutes === "number" ? num(exam.minutes, 1, 600, 1) : null,
+        minutes: typeof exam.minutes === "number" ? whole(exam.minutes, 1, 600, 1) : null,
         notes: text(exam.notes, 2000),
         sections,
         weakTopics: Array.isArray(exam.weakTopics)
@@ -214,7 +233,7 @@ export function normalize(input: unknown): AppData {
         ? {
             id,
             day: item.day,
-            minutes: num(item.minutes, 1, 1440, 1),
+            minutes: whole(item.minutes, 1, 1440, 1),
             subjectId: getSubject(text(item.subjectId))?.id ?? null,
             notes: text(item.notes, 4000),
             createdAt: num(item.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
@@ -228,10 +247,10 @@ export function normalize(input: unknown): AppData {
         id,
         day: item.day,
         subjectId: subject.id,
-        topicId: topicRef(item.topicId),
-        correct: num(item.correct, 0, 2000, 0),
-        wrong: num(item.wrong, 0, 2000, 0),
-        blank: num(item.blank, 0, 2000, 0),
+        topicId: topicOf(item.topicId, subject.id),
+        correct: whole(item.correct, 0, 2000, 0),
+        wrong: whole(item.wrong, 0, 2000, 0),
+        blank: whole(item.blank, 0, 2000, 0),
         createdAt: num(item.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
       };
     }),
@@ -242,7 +261,7 @@ export function normalize(input: unknown): AppData {
       return {
         id,
         subjectId: subject.id,
-        topicId: topicRef(item.topicId),
+        topicId: topicOf(item.topicId, subject.id),
         source: text(item.source, 120),
         note: text(item.note, 2000),
         answer: text(item.answer, 2000),
@@ -250,8 +269,21 @@ export function normalize(input: unknown): AppData {
         hasImage: flag(item.hasImage),
         solved: flag(item.solved),
         next: day(item.next, created),
-        tries: num(item.tries, 0, 999, 0),
+        tries: whole(item.tries, 0, 999, 0),
         day: created,
+        createdAt: num(item.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
+      };
+    }),
+    books: list(input.books, (item, id) => {
+      const name = text(item.name, 120);
+      if (!name) return null;
+      const total = num(Math.round(Number(item.total)), 1, 5000, 1);
+      return {
+        id, name, total,
+        subjectId: getSubject(text(item.subjectId))?.id ?? null,
+        unit: oneOf(item.unit, ["test", "sayfa", "deneme", "video"] as const, "test"),
+        done: num(Math.round(Number(item.done)), 0, total, 0),
+        last: isDay(item.last) ? item.last : null,
         createdAt: num(item.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
       };
     }),

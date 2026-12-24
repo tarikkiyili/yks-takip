@@ -4,6 +4,8 @@ Son güncelleme: 24 Aralık 2026. Uygulamadaki her sayının nereden geldiği ve
 
 ## 1. Değişmez şartlar
 
+> 24 Aralık 2026 düzeltmesi: "sunucu olmasın" şartı, ayrı ve ücretli bir sunucu dağıtımı olmaması demekti. Next.js'in kendi sunucu kodu aynı projede kullanılır; giriş ve hesaba kaydetme geri geldi. Ek araştırma: [ARASTIRMA-2.md](ARASTIRMA-2.md)
+
 - **Sunucu yok.** Uygulama statik dosyalardan oluşur (`next build` → `out/`). Bütün veri kullanıcının tarayıcısında kalır.
 - **Yayın yeri GitHub Pages.** `vercel.app` adreslerine Türkiye'den erişim zaman zaman sorunlu olduğu için.
 - **Açık kaynak.** Kişisel veri, yedek dosyası, `.env*` ve fotoğraflar depoya girmez.
@@ -57,7 +59,7 @@ Tıp 50.000 · Diş 80.000 · Eczacılık 100.000 · Hukuk 100.000 (2025'te 125.
 
 ## 3. Net katsayıları
 
-ÖSYM net başına katsayı yayımlamaz; puan, o yılın ortalama ve standart sapmasından hesaplanır. Uygulama, [liderrehberin.com](https://liderrehberin.com/puan-hesaplama) 2026 tablosunu kullanır. Bu **yaklaşık** bir değerdir. Tutarlılık kontrolü: tam net bütün türlerde 498–514 verir (gerçek tavan 500), sıfır net tabanı da dağılım tablosunun alt ucuyla uyuşur.
+ÖSYM net başına katsayı yayımlamaz; puan, o yılın ortalama ve standart sapmasından hesaplanır. Uygulama, [canlikoc.com](https://canlikoc.com/basari_sirasi_hesapla.php) 2026 tablosunu kullanır; önceki tablodan neden vazgeçildiği `ARASTIRMA-2.md` bölüm 1.3'te. Bu **yaklaşık** bir değerdir. Tutarlılık kontrolü: tam net bütün türlerde 502–515 verir (gerçek tavan 500), sıfır net tabanı da dağılım tablosunun alt ucuyla uyuşur.
 
 OBP: diploma notu × 5 × 0,12 (en çok 60). Önceki yıl bir programa yerleşen adayda yarıya iner.
 
@@ -82,10 +84,13 @@ YKS Cepte, Hedefly, StudyBuddy, YKS Dostum ve "YKS Konu, Deneme, Soru Takibi" ma
 
 ## 7. Mimari
 
-- Next.js 16 `output: "export"`, React 19, Tailwind 4. Grafik ve animasyon kütüphanesi yok.
+- Aynı projeden iki çıktı: hesaplı Next.js sunucusu (`npm run build`) ve GitHub Pages için statik sürüm (`npm run build:statik`). Ayrım `next.config.ts` içindeki `pageExtensions` ile yapılır: `*.server.ts(x)` rotaları statik derlemeye girmez.
+- Next.js 16, React 19, Tailwind 4. Grafik ve animasyon kütüphanesi yok.
 - Veri tek bir `AppData` nesnesi (`src/lib/store`), `localStorage`'da; yanlış soru fotoğrafları IndexedDB'de.
 - Veriyi değiştiren bütün kurallar saf fonksiyon (`src/lib/actions.ts`), bu yüzden doğrudan test edilir.
 - Günler her yerde `YYYY-MM-DD` metnidir; saat dilimi kayması olmaz.
+- Uygulama önce cihaza yazar, hesap onun eşidir. `lib/sync/engine.ts` arka planda eşitler; sürüm numarası uyuşmazsa sunucu 409 döner ve istemci üç yönlü birleştirip yeniden dener.
+- Giriş Clerk, kayıt Neon. Eski sürümün tabloları yalnızca okunur: kullanıcı ilk girdiğinde eski kayıtları yeni biçime çevrilir.
 - Çevrimdışı çalışma: `scripts/build-sw.mjs` derlemeden sonra servis çalışanını üretir.
 
 ## 8. Geliştirirken öğrenilenler

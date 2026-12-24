@@ -1,49 +1,58 @@
 import {
-  BarChart3, BookOpen, CalendarDays, CalendarRange, CircleX, ClipboardList, Hash, RefreshCw,
-  Settings, Sun, Target, Timer, Trophy, type LucideIcon,
+  BarChart3, BookOpen, CalendarDays, CalendarRange, CircleX, ClipboardList, Hash, House, LibraryBig, RefreshCw,
+  Settings, Target, Timer, Trophy, UsersRound, type LucideIcon,
 } from "lucide-react";
 
-export interface NavItem {
+export interface NavPage {
   href: string;
   label: string;
   icon: LucideIcon;
 }
 
-export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  { label: "", items: [{ href: "/", label: "Bugün", icon: Sun }] },
-  {
-    label: "Planla",
-    items: [
-      { href: "/program", label: "Program", icon: CalendarRange },
-      { href: "/takvim", label: "Takvim", icon: CalendarDays },
-      { href: "/hedefler", label: "Hedefler", icon: Target },
-    ],
-  },
-  {
-    label: "Çalış",
-    items: [
-      { href: "/dersler", label: "Dersler", icon: BookOpen },
-      { href: "/tekrar", label: "Tekrar", icon: RefreshCw },
-      { href: "/calisma-gunlugu", label: "Sayaç", icon: Timer },
-      { href: "/sorular", label: "Sorular", icon: Hash },
-      { href: "/yanlislar", label: "Yanlışlar", icon: CircleX },
-    ],
-  },
-  {
-    label: "Ölç",
-    items: [
-      { href: "/denemeler", label: "Denemeler", icon: ClipboardList },
-      { href: "/siralama", label: "Sıralama", icon: Trophy },
-      { href: "/analiz", label: "Analiz", icon: BarChart3 },
-    ],
-  },
-  { label: "", items: [{ href: "/ayarlar", label: "Ayarlar", icon: Settings }] },
+/** Menüdeki bir başlık. Birbirine yakın sayfalar, sayfanın içinde sekme olarak durur. */
+export interface NavItem extends NavPage {
+  pages?: NavPage[];
+}
+
+const page = (href: string, label: string, icon: LucideIcon): NavPage => ({ href, label, icon });
+
+const today = page("/", "Bugün", House);
+const plan = [page("/program", "Program", CalendarRange), page("/takvim", "Takvim", CalendarDays), page("/hedefler", "Hedefler", Target)];
+const subjects = [page("/dersler", "Dersler", BookOpen), page("/tekrar", "Tekrar", RefreshCw), page("/kaynaklar", "Kaynaklar", LibraryBig)];
+const timer = page("/calisma-gunlugu", "Sayaç", Timer);
+const questions = [page("/sorular", "Sorular", Hash), page("/yanlislar", "Yanlışlar", CircleX)];
+const exams = page("/denemeler", "Denemeler", ClipboardList);
+const ranking = page("/siralama", "Sıralama", Trophy);
+const analysis = page("/analiz", "Analiz", BarChart3);
+/** Yalnızca hesap özelliği olan yayında bulunur. */
+const group = page("/grup", "Grup", UsersRound);
+export const SETTINGS = page("/ayarlar", "Ayarlar", Settings);
+
+const ITEMS: NavItem[] = [
+  today, { ...plan[0], pages: plan }, { ...subjects[0], pages: subjects }, timer,
+  { ...questions[0], pages: questions }, exams, ranking, analysis,
 ];
 
-const ALL = NAV_GROUPS.flatMap((group) => group.items);
-export const TAB_ITEMS = ["/", "/dersler", "/calisma-gunlugu", "/denemeler"].map(
-  (href) => ALL.find((item) => item.href === href)!,
-);
+export const navItems = (accounts: boolean): NavItem[] => (accounts ? [...ITEMS, group] : ITEMS);
 
-export const isActive = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+export const TAB_ITEMS = ITEMS.filter((item) => ["/", "/dersler", "/calisma-gunlugu", "/denemeler"].includes(item.href));
+
+/** Telefondaki "Tümü" panelinde bütün sayfalar. */
+export const allPages = (accounts: boolean): Array<{ label: string; pages: NavPage[] }> => [
+  { label: "Planla", pages: plan },
+  { label: "Çalış", pages: [...subjects, timer, ...questions] },
+  { label: "Ölç", pages: [exams, ranking, analysis] },
+  { label: "Genel", pages: accounts ? [today, group, SETTINGS] : [today, SETTINGS] },
+];
+
+const covers = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+
+/** Menüdeki başlık, altındaki sayfaların hepsinde seçili görünür. */
+export function navState(path: string, item: NavItem): "page" | "true" | undefined {
+  if (path === item.href) return "page";
+  return (item.pages ?? [item]).some((entry) => covers(path, entry.href)) ? "true" : undefined;
+}
+
+/** Bu sayfanın sekmeleri. Alt sayfalarda ve formlarda (başlık farklıysa) sekme yoktur. */
+export const tabsFor = (path: string, title: string) =>
+  ITEMS.find((item) => item.pages?.some((entry) => entry.href === path && entry.label === title))?.pages;

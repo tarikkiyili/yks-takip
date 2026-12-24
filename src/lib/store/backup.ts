@@ -1,5 +1,6 @@
 import type { AppData } from "./types";
 import { normalize } from "./normalize";
+import { fetchImage } from "@/lib/sync/engine";
 import { blobToDataUrl, dataUrlToBlob, deleteImage, getImage, imageIds, putImage } from "./images";
 
 export interface Backup {
@@ -12,7 +13,8 @@ export async function createBackup(data: AppData): Promise<Blob> {
   const images: Record<string, string> = {};
   for (const mistake of data.mistakes) {
     if (!mistake.hasImage) continue;
-    const blob = await getImage(mistake.id).catch(() => undefined);
+    // Başka cihazda eklenip burada hiç açılmamış fotoğraf hesaptan gelir.
+    const blob = (await getImage(mistake.id).catch(() => undefined)) ?? (await fetchImage(mistake.id));
     if (blob) images[mistake.id] = await blobToDataUrl(blob);
   }
   const backup: Backup = { app: "yks-takip", data, images };

@@ -11,7 +11,7 @@ for (const path of [...PAGES, ...FORMS]) {
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
     page.on("request", (request) => {
-      if (!/^(http:\/\/localhost|data:|blob:)/.test(request.url())) problems.push(`dış istek: ${request.url()}`);
+      if (!(process.env.HESAPLI && new URL(request.url()).hostname.endsWith(".clerk.accounts.dev")) && !/^(http:\/\/localhost|data:|blob:)/.test(request.url())) problems.push(`dış istek: ${request.url()}`);
     });
     await seed(page);
     await page.goto(`./${path}`);

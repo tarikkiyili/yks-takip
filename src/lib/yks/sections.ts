@@ -80,3 +80,38 @@ export const EXAM_MINUTES: Record<ExamType, number> = { TYT: 165, AYT: 180, YDT:
 export function netOf(correct: number, wrong: number) {
   return Math.round((correct - wrong / 4) * 100) / 100;
 }
+
+const netCache = new Map<number, number[]>();
+
+/**
+ * Bu kadar soruda çıkabilecek netler, küçükten büyüğe. Örneğin 6 soruda 5,25
+ * net olmaz: 6 doğru gerekir, geriye götürecek 3 yanlışa yer kalmaz.
+ */
+export function possibleNets(questions: number): number[] {
+  let list = netCache.get(questions);
+  if (!list) {
+    const found = new Set<number>();
+    for (let correct = 0; correct <= questions; correct += 1) {
+      for (let wrong = 0; wrong <= questions - correct; wrong += 1) {
+        const net = netOf(correct, wrong);
+        if (net >= 0) found.add(net);
+      }
+    }
+    netCache.set(questions, (list = [...found].sort((a, b) => a - b)));
+  }
+  return list;
+}
+
+/** En yakın olası net; iki net eşit uzaklıktaysa küçüğü. Eksi netler çeyreğe yuvarlanır. */
+export function nearestNet(value: number, questions: number) {
+  if (value < 0) return Math.max(-questions, Math.round(value * 4)) / 4;
+  return possibleNets(questions).reduce((best, net) =>
+    Math.abs(net - value) < Math.abs(best - value) ? net : best,
+  );
+}
+
+/** Bu neti veren, en az yanlışlı doğru ve yanlış sayısı. */
+export function answersFor(net: number) {
+  const correct = Math.max(0, Math.ceil(net));
+  return { correct, wrong: Math.round((correct - net) * 4) };
+}

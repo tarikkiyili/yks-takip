@@ -58,7 +58,7 @@ export function QuestionsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-8">
-          <Section title="Son 14 gün">
+          <Section title="Son 14 gün" detail="Denemelerde çözdüklerin dahil">
             <Card className="p-4 sm:p-5">
               <BarChart
                 label="Günlük soru sayısı" format={(value) => `${formatInt(value)} soru`} goal={goal || undefined} highlight={today}

@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, NumberInput } from "@/components/ui/fields";
+import { DayInput, Field, NumberInput } from "@/components/ui/fields";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
 import { putItem } from "@/lib/actions";
+import { relativeDay } from "@/lib/dates";
 import { formatNet, percent } from "@/lib/format";
+import { dayStats } from "@/lib/stats";
 import { getData, newId, update, useData, useToday } from "@/lib/store";
 import type { QuestionLog } from "@/lib/store/types";
-import { subjectsForTrack } from "@/lib/yks/curriculum";
 import { netOf } from "@/lib/yks/sections";
-import { SubjectSelect, TopicSelect } from "./subject";
+import { startSubject, SubjectSelect, TopicSelect } from "./subject";
 
 export function QuestionSheet({
   open, onClose, initial,
@@ -32,7 +33,7 @@ function QuestionForm({ initial, onClose }: { initial?: QuestionLog | null; onCl
   const today = useToday();
   const track = data.profile.track;
   const [subjectId, setSubjectId] = useState(
-    initial?.subjectId ?? data.questions.at(-1)?.subjectId ?? subjectsForTrack(track)[0].id,
+    initial?.subjectId ?? startSubject(track, data.questions.at(-1)?.subjectId),
   );
   const [topicId, setTopicId] = useState(initial?.topicId ?? "");
   const [day, setDay] = useState(initial?.day ?? today);
@@ -52,10 +53,8 @@ function QuestionForm({ initial, onClose }: { initial?: QuestionLog | null; onCl
         createdAt: initial?.createdAt ?? Date.now(),
       }),
     );
-    const sum = getData().questions
-      .filter((item) => item.day === today)
-      .reduce((all, item) => all + item.correct + item.wrong + item.blank, 0);
-    toast(initial ? "Kayıt güncellendi" : `Kaydedildi. Bugün ${sum} soru.`);
+    const sum = dayStats(getData(), day, day)[0].questions;
+    toast(initial ? "Kayıt güncellendi" : `Kaydedildi. ${relativeDay(day, today)} ${sum} soru.`);
     if (!another) return onClose();
     setCorrect(null);
     setWrong(null);
@@ -96,12 +95,12 @@ function QuestionForm({ initial, onClose }: { initial?: QuestionLog | null; onCl
       <p className="t-foot num min-h-5 px-0.5 text-ink-2" aria-live="polite">
         {total > 0 && `${total} soru, ${formatNet(netOf(correct ?? 0, wrong ?? 0))} net, başarı %${percent(correct ?? 0, total)}`}
       </p>
-      <Field label="Gün">
-        {(props) => <Input {...props} type="date" className="bg-card" max={today} value={day} onChange={(event) => setDay(event.target.value)} />}
+      <Field label="Gün" hint="Deneme sorularını buraya yazma, Denemeler'den kendiliğinden sayılır.">
+        {(props) => <DayInput {...props} className="bg-card" max={today} value={day} onChange={setDay} />}
       </Field>
       {error && <p role="alert" className="t-sub text-bad">{error}</p>}
       <div className="flex gap-2.5">
-        {!initial && <Button variant="gray" onClick={() => save(true)}>Kaydet, yenisini gir</Button>}
+        {!initial && <Button variant="gray" onClick={(event) => event.currentTarget.form?.reportValidity() && save(true)}>Kaydet, yenisini gir</Button>}
         <Button type="submit" className="flex-1">Kaydet</Button>
       </div>
     </form>

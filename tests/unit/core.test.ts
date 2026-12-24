@@ -4,7 +4,7 @@ import { formatClock, formatMinutes, formatNet, formatRank, percent, signed } fr
 import { project, rubberband } from "@/lib/spring";
 import { emptyData } from "@/lib/store/defaults";
 import { ACCENTS, accentTokens, contrast } from "@/lib/theme";
-import { focusMs, IDLE, isPhaseOver, nextPhase, pause, start } from "@/lib/timer";
+import { cleared, endText, focusMs, IDLE, isPhaseOver, nextPhase, pause, shownMs, start, studyDay } from "@/lib/timer";
 import { niceScale } from "@/components/ui/charts";
 
 describe("tarih", () => {
@@ -113,5 +113,34 @@ describe("hareket ve grafik", () => {
     expect(ticks.at(-1)!).toBeGreaterThanOrEqual(max);
     expect(ticks.length).toBeGreaterThanOrEqual(2);
     expect(ticks.length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe("sayaç: atlama, gece yarısı ve deneme", () => {
+  const { settings } = emptyData();
+  const minute = 60_000;
+  it("yarısı çalışılmadan atlanan odak tamamlanmış sayılmaz ama süresi yazılır", () => {
+    expect(nextPhase(start(IDLE, 0), settings, 5 * minute)).toMatchObject({ phase: "short", round: 0, pending: 5 * minute });
+    expect(nextPhase(start(IDLE, 0), settings, 13 * minute)).toMatchObject({ round: 1 });
+    expect(nextPhase(start({ ...IDLE, round: 4 }, 0), settings, minute).phase).toBe("short");
+  });
+  it("gece yarısını geçen çalışma, çoğunun geçtiği güne yazılır", () => {
+    const at = (text: string) => new Date(text).getTime();
+    const watch = { ...IDLE, mode: "stopwatch" as const };
+    expect(studyDay(start(watch, at("2026-12-23T23:00")), at("2026-12-24T00:30"))).toBe("2026-12-23");
+    expect(studyDay(start(watch, at("2026-12-23T23:50")), at("2026-12-24T01:20"))).toBe("2026-12-24");
+    // Akşam duraklatılıp ertesi gün kaydedilen çalışma akşama aittir.
+    expect(studyDay(pause(start(watch, at("2026-12-23T20:00")), at("2026-12-23T21:00")), at("2026-12-24T09:00"))).toBe("2026-12-23");
+  });
+  it.each([["TYT", 165], ["AYT", 180], ["YDT", 120]] as const)("%s denemesi %i dakikada durur, süreyi aşmaz", (exam, minutes) => {
+    const running = start({ ...IDLE, mode: "exam", exam }, 0);
+    expect(isPhaseOver(running, settings, minutes * minute - 1)).toBe(false);
+    expect(shownMs(running, settings, 10 * minute)).toBe((minutes - 10) * minute);
+    const over = nextPhase(running, settings, 900 * minute);
+    expect(over).toMatchObject({ mode: "exam", startedAt: null, elapsed: minutes * minute, pending: 0 });
+    expect(shownMs(over, settings, 900 * minute)).toBe(0);
+    expect(isPhaseOver(over, settings, 900 * minute)).toBe(false);
+    expect(endText(running)).toContain(exam);
+    expect(cleared(over)).toMatchObject({ mode: "exam", exam, elapsed: 0 });
   });
 });
